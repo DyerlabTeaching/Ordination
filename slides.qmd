@@ -100,16 +100,16 @@ ggMarginal( p, type="densigram")
 
 
 
-## &nbsp; {background-color="white" background-image="media/flickr_51206415998.jpg" background-size="initial" background-position="center"}
+## &nbsp; {background-color="white" background-image="media/flickr_51206415998.jpg" background-size="contain" background-position="center"}
 
-## &nbsp; {background-color="white" background-image="media/flickr_51206210046.jpg" background-size="initial" background-position="center"}
+## &nbsp; {background-color="white" background-image="media/flickr_51206210046.jpg" background-size="contain" background-position="center"}
 
-## &nbsp; {background-color="white" background-image="media/flickr_51206975949.jpg" background-size="initial" background-position="center"}
+## &nbsp; {background-color="white" background-image="media/flickr_51206975949.jpg" background-size="contain" background-position="center"}
 
-## &nbsp; {background-color="white" background-image="media/flickr_51206975979.jpg" background-size="initial" background-position="center"}
+## &nbsp; {background-color="white" background-image="media/flickr_51206975979.jpg" background-size="contain" background-position="center"}
 
 <!-- 
-## &nbsp; {background-color="white" background-image="media/flickr_51206994494.jpg" background-size="initial" background-position="center"}
+## &nbsp; {background-color="white" background-image="media/flickr_51206994494.jpg" background-size="contain" background-position="center"}
 --> 
 
 ## Creating Orthogonal Data
@@ -374,14 +374,46 @@ pred.pca |>
 
 ## Interactive Plots
 
-`dendroNetwork()` needs a label for every tip.
+```{r}
+#| echo: false
+# networkD3 sizes its SVG from the on-screen (already scaled) slide, so
+# it overflows its box in reveal.js. A viewBox rescales it to fit.
+fit_to_slide <- function( widget ) {
+  htmlwidgets::onRender( widget, "function(el) {
+    var fit = function() {
+      var svg = el.querySelector('svg');
+      if ( !svg ) return;
+      var w = svg.getAttribute('width'), h = svg.getAttribute('height');
+      if ( w !== '100%' ) {
+        svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+        svg.setAttribute('width', '100%');
+        svg.setAttribute('height', '100%');
+      }
+    };
+    new MutationObserver( fit ).observe( el, { childList: true, subtree: true,
+                                               attributes: true,
+                                               attributeFilter: ['width','height'] } );
+    fit();
+  }" )
+}
+```
+
+363 tips are too many to read, so cluster a random 40 of the beetles, keeping each one's color from the full clustering.
 
 ```{r}
+#| echo: true
+#| output-location: slide
 library( networkD3 )
-h$labels <- paste( "Ind", 1:nrow( mv_genos ) )
-dendroNetwork( h, height=400,
-               zoom=TRUE,
-               textColour = c("red","green","orange","blue")[groups])
+set.seed( 42 )
+keep <- sample( nrow( mv_genos ), 40 )
+h.sub <- hclust( dist( mv_genos[ keep, ] ) )
+h.sub$labels <- paste( "Ind", keep )  # tips need labels
+colors <- c("red","green","orange","blue")[ groups[ keep ] ]
+dendroNetwork( h.sub, width = 1000, height = 560,
+               zoom = TRUE, linkType = "elbow",
+               fontSize = 11, textColour = colors,
+               margins = list( right = 80 ) ) |>
+  fit_to_slide()
 ```
 
 
