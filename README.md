@@ -8,7 +8,7 @@
 
 ## Impetus
 
-Methods for dimensional reductions.
+Environmental data rarely come one variable at a time.  A site is described by its soil chemistry, its climate, and the abundance of dozens of species; an individual by its genotype at many loci.  Ordination reduces data like these to a few new axes that can be plotted and interpreted, and clustering groups the observations by how similar they are.  This module covers principal component analysis, principal coordinate analysis, non-metric multidimensional scaling, and hierarchical clustering, with an emphasis on saying what an ordination axis means and on treating clusters as hypotheses rather than facts.
 
 ## Module Learning Objectives
 
@@ -17,7 +17,7 @@ Methods for dimensional reductions.
 > Learners will perform a principal component analysis on multivariate data and describe how PC rotations work and what the resulting axes represent.
 
 - **Bloom's Levels:** Apply, Understand
-- **Reinforces:** Provides the first dimensional-reduction technique in the course, applied to multivariate genotype data.
+- **Reinforces:** Provides the first dimensional-reduction technique in the course, applied to beer-style characteristics, multivariate genotypes, and soil chemistry.
 - **Notes:** Interpreting *what an axis means* is emphasized as much as running the analysis itself.
 
 ### Conduct and Interpret Hierarchical Clustering
@@ -25,7 +25,7 @@ Methods for dimensional reductions.
 > Learners will conduct a hierarchical clustering analysis and interpret the resulting groupings in the context of the underlying data.
 
 - **Bloom's Levels:** Apply, Analyze
-- **Reinforces:** Offers a second, complementary dimensional-reduction/grouping approach alongside PCA, both applied to the same multivariate genotype data set.
+- **Reinforces:** Offers a grouping approach that complements ordination; clusters are always examined on an ordination (PCA or NMDS) of the same data.
 - **Notes:** Clustering results are treated as hypotheses about structure in the data, to be interpreted rather than taken at face value.
 
 ## Content

@@ -11,118 +11,298 @@ format: dyerlab-narrative-html
 
 <!-- END module:header -->
 
-Ordination is a technique to take high-dimensional data and to represent it in a lower dimensional context.  
-
-```{r setup, include=FALSE}
+```{r}
+#| include: false
 library( tidyverse )
-
-theme_set( theme_bw( base_size = 18) )
+theme_set( theme_bw( base_size = 18 ) )
 ```
 
+Ordination is a set of techniques for taking high-dimensional data and representing it in a lower-dimensional space that we can actually look at.
 
-One of the largest challenges in data analysis is the ability to understand and gain inferences from it!  This is especially compounded when we have many different kinds of data describing our individual observations.  For example, at a particular vernal pool, we may have measured pool size, pool depth, elevation, rainfall, temperature, canopy cover, pH, aquatic vegetation, species1 density, species2 density, etc.  To describe all of these variables we could either plot all combinations of them *or* be a bit clever and use some ordination approaches.
+In this module we cover:
 
-For this activity, I am going to use the beer styles as a data set in explaining a couple of different types of ordination.  It is available as the raw CSV file.
+1. Principal component analysis (PCA), which rotates the original measurements onto new, uncorrelated axes,
+2. Principal coordinate analysis (PCoA), which does the same thing starting from a matrix of distances,
+3. Non-metric multidimensional scaling (NMDS), which keeps only the rank order of those distances, and
+4. Hierarchical clustering, which groups observations by how similar they are.
+
+## Why Ordination? {#sec-ordination .theory}
+
+One of the largest challenges in data analysis is understanding the data well enough to draw inferences from it.  This is especially hard when many different kinds of measurements describe each observation.  At a single vernal pool, for example, we may have measured pool size, pool depth, elevation, rainfall, temperature, canopy cover, pH, aquatic vegetation, and the density of several species.  With $K$ variables there are $K(K-1)/2$ pairs of them to plot, so ten variables already give 45 scatter plots, and no single plot shows how all of the observations relate to each other at once.
+
+Measurements like these are also rarely independent.  Deep pools tend to be large pools, and warm sites tend to be low sites, so several of the variables carry overlapping information.  Ordination takes advantage of that redundancy.  It finds a small number of new axes, each a summary of many of the original variables, onto which the observations can be projected so that the main patterns among them show up in a single two-dimensional plot.  The rest of this module covers four ways of doing that, which differ in what they start from (the raw measurements or the distances between observations) and in what they try to preserve.
+
+## Multivariate Data in R {#sec-ordination-r .application}
+
+As an example data set we will use the characteristics of 100 beer styles.  It is available as a CSV file in the course data repository.
 
 ```{r}
+#| message: false
+library( tidyverse )
+
 url <- "https://dyerlabteaching.github.io/CourseData/Miscellaneous/Beer_Styles.csv"
 read_csv( url ) |>
   mutate( Yeast = as.factor( Yeast ) ) -> data
-summary(data)
+summary( data )
 ```
 
-These data give ranges of values but it is probably easier if we just take the midpoint of the range.
+Each style is described by a range of values, so we will use the midpoint of each range.
 
 ```{r}
 data |>
-  mutate( ABV=( ABV_Max+ABV_Min)/2,
-          IBU=( IBU_Max+IBU_Min)/2,
-          SRM=( SRM_Max+SRM_Min)/2,
-          OG=( OG_Max+OG_Min)/2,
-          FG=( FG_Max+FG_Min)/2 )  |>
-  select( Styles, Yeast, ABV, IBU, SRM, OG, FG) -> beers
-summary( beers)
+  mutate( ABV = ( ABV_Max + ABV_Min ) / 2,
+          IBU = ( IBU_Max + IBU_Min ) / 2,
+          SRM = ( SRM_Max + SRM_Min ) / 2,
+          OG = ( OG_Max + OG_Min ) / 2,
+          FG = ( FG_Max + FG_Min ) / 2 ) |>
+  select( Styles, Yeast, ABV, IBU, SRM, OG, FG ) -> beers
+summary( beers )
 ```
 
-Excellent.  If we look at the data now, we can see that there is a moderate amount of correlation between data types and all of the characteristics are spread reasonably well across the Yeast types.  Here is a pairwise plot of all the data using the `GGally::ggpairs()` function.
+These five variables are alcohol by volume (`ABV`), bitterness (`IBU`, international bitterness units), color (`SRM`, standard reference method), and the original and final gravity of the wort (`OG` and `FG`).  A pairwise plot of all of them, made with `GGally::ggpairs()`, shows a moderate amount of correlation among the variables, and every characteristic is spread reasonably well across the yeast types.
 
-```{r message=FALSE, warning=FALSE}
-library(GGally)
+```{r}
+#| message: false
+#| warning: false
+library( GGally )
 beers |>
   select( -Styles ) |>
-  ggpairs() 
+  ggpairs()
 ```
 
+## Principal Component Analysis {#sec-pca .theory}
 
-## Principal Component Analyses {.theory .application}
+Principal component analysis (PCA) translates the original data into a new coordinate space.  It does not change the relationships among the observations; it only describes each observation with a new set of coordinates, chosen under the following criteria:
 
-Principal component analysis (PCA) is a translation of the original data into new coordinate spaces.  This has absolutely nothing to do with the relationship among the data themselves but is more of a way to create new coordinates for each data point under the following criteria:  
 1. The number of axes in the translated data is the same as the number of axes in the original data.
-2. Axes are chosen by taking all the data and finding transects through it that account for the broadest variation in the data.
-3. Each axis is defined as a linear combination of the original axes.
-3. Subsequent axes *must be* orthogonal to all previous ones (e.g., at 90$\deg$ angles).
-4. The amount of the total variation in the system can be partitioned by these new axes and they are ordered from those that explain the most variation to those that explain the least.
+2. Each new axis is a linear combination of the original axes.
+3. The first axis is the transect through the data that accounts for the broadest variation among the observations.
+4. Each subsequent axis *must be* orthogonal to all of the previous ones (at 90° to them), and accounts for as much of the remaining variation as possible.
+5. The total variation in the data is partitioned among the new axes, which are ordered from the one that explains the most variation to the one that explains the least.
 
 An example of this rotation is given below.
 
-![A rotation of 2-dimensional data from the original coordinate space (represented by the x- and y-axes) onto synthetic principal component (the red axes). The rotation itself maximizes the distributional width of the data (depicted as density plots in grey for the original axes and red for the rotated axes).](media/pca_rotation.jpg)
+![A rotation of 2-dimensional data from the original coordinate space (represented by the x- and y-axes) onto synthetic principal components (the red axes). The rotation itself maximizes the distributional width of the data (depicted as density plots in grey for the original axes and red for the rotated axes).](media/pca_rotation.jpg){fig-alt="Two-dimensional scatter of points with the original x and y axes, a pair of rotated red axes aligned with the long and short directions of the point cloud, and density curves along each axis."}
 
-To conduct this rotation on our data, we use the function `prcomp()`.  It does the rotation and returns an analysis object that has all the information we need in it.
+Where do the new axes come from?  For data with $K$ columns, the variance of each column and the covariance between every pair of columns can be collected into a $K \times K$ covariance matrix, $S$.  That matrix can be factored (an *eigen decomposition*) into $K$ additive pieces,
+
+$$
+S = \sum_{i=1}^K \lambda_i \ell_i \ell_i^\prime
+$$
+
+where each $\ell_i$ is a vector of $K$ values, the **loadings** of axis $i$, and each $\lambda_i$ is a single number, its **eigenvalue**.  The loadings are the weights in the linear combination that defines a new axis: an observation's score on axis $i$ is the sum of its original values, each multiplied by that variable's loading.  The eigenvalue is the variance of the observations along that axis, so the proportion of the total variation explained by axis $i$ is $\lambda_i / \sum \lambda$.
+
+Two consequences matter when you use PCA:
+
+- **Interpreting an axis means reading its loadings.**  A variable with a large loading (positive or negative) contributes a lot to that axis, and one with a loading near zero contributes little.  Variables whose loadings share a sign rise and fall together along the axis.
+- **Units matter.**  Because the rotation chases variance, a variable measured on a large numerical scale will dominate the first axis simply because its numbers are big.  When the variables are measured in different units, we first *standardize* each one (subtract its mean and divide by its standard deviation) so that every variable has a variance of 1.  This is the same as doing the eigen decomposition on the correlation matrix rather than the covariance matrix.
+
+## Principal Component Analysis in R {#sec-pca-r .application}
+
+The function `prcomp()` performs the rotation and returns an analysis object holding everything we need.  First, here it is on the raw beer data.
 
 ```{r}
-pc.fit <- prcomp(beers[,3:7])
-names( pc.fit)
+pc.raw <- prcomp( beers[ , 3:7 ] )
+summary( pc.raw )
 ```
-
-If we look at the raw analysis output, we see a summary of the amount of data explained by each of the axes as well as the loadings (e.g., the linear combinations of the original data that translate the old coordinates into the new ones).
 
 ```{r}
-pc.fit
+#| include: false
+raw_pc1 <- format( 100 * summary( pc.raw )$importance[ 2, 1 ], digits = 3 )
 ```
 
-We can plot these and by default it shows the variation explained by each axis.
+The first axis appears to explain `r raw_pc1`% of the variation, which looks impressive until you look at its loadings, stored in the `rotation` element of the analysis object.
+
+```{r}
+pc.raw$rotation[ , 1 ]
+```
+
+That axis is almost entirely bitterness.  `IBU` values run into the tens, while gravities differ in the third decimal place, so `IBU` has by far the largest variance and the rotation follows it.  The fix is to standardize the variables with `scale. = TRUE`.
+
+```{r}
+pc.fit <- prcomp( beers[ , 3:7 ], scale. = TRUE )
+names( pc.fit )
+```
+
+The `sdev` element holds the standard deviation along each new axis (the square roots of the eigenvalues), `rotation` holds the loadings, and `x` holds each observation's coordinates on the new axes.  Plotting the object shows the variance on each axis.
 
 ```{r}
 plot( pc.fit )
 ```
 
-This rotation seems to be able to produce axes that account for a lot of the underlying variation.  Here is a synopsis:
+The `summary()` of the fit gives the standard deviation, proportion of the variance, and cumulative proportion of the variance for each axis.
 
 ```{r}
-format( pc.fit$sdev / sum( pc.fit$sdev ), digits=3)
+summary( pc.fit )
 ```
 
-So, the first axis describes 63% of the variation and the second describes 31%, etc.
-
-We can plot the original data points, projected into this new coordinate space.
+The same proportions can be computed directly from the eigenvalues, which are the squared standard deviations.
 
 ```{r}
-data.frame( predict( pc.fit )) |>
-  mutate( Yeast = beers$Yeast, 
+var_explained <- pc.fit$sdev^2 / sum( pc.fit$sdev^2 )
+var_explained
+```
+
+```{r}
+#| include: false
+pc1 <- format( 100 * var_explained[1], digits = 3 )
+pc2 <- format( 100 * var_explained[2], digits = 3 )
+```
+
+So the first axis describes `r pc1`% of the variation and the second describes `r pc2`%.  To see what each axis *means*, we look at the loadings.
+
+```{r}
+pc.fit$rotation
+```
+
+All five variables load in the same direction on the first axis, so PC1 is a general "bigness" axis: styles high on PC1 are strong, heavy, bitter, and dark all at once.  The second axis is dominated by `SRM` (color), with its sign opposite that of alcohol and original gravity, so it separates dark styles from light styles of similar strength.  (The sign of a principal component is arbitrary; another program could return the same axis with every loading's sign flipped.  Only the relative signs within an axis carry meaning.)
+
+To plot the observations in the new coordinate space, we take the scores from `x` (or, equivalently, from `predict()`) and add back the labels.
+
+```{r}
+data.frame( pc.fit$x ) |>
+  mutate( Yeast = beers$Yeast,
           Style = beers$Styles ) -> predicted
 
-ggplot( predicted ) + 
-  geom_point( aes(PC1, PC2, color=Yeast), size=4 )
-
+ggplot( predicted ) +
+  geom_point( aes( PC1, PC2, color = Yeast ), size = 4 )
 ```
 
+Ales and lagers overlap broadly, so the yeast type is not what drives the main differences among beer styles in these five characteristics.
 
-## Non-metric Multidimensional Scaling (NMDS) {.theory .application}
+## Principal Coordinate Analysis {#sec-pcoa .theory}
 
-Nonmetric Multidimensional Scaling (NMDS) is a robust, iterative ordination technique used in community ecology and multivariate statistics to visualize dissimilarities among samples in a reduced-dimensional space. Unlike metric approaches such as Principal Components Analysis (PCA), which assume linear relationships and preserve Euclidean distances, NMDS is **non-parametric** and relies on the rank order of distances. This makes it particularly effective for ecological datasets characterized by non-normal distributions, high numbers of zeros, and non-linear species responses. The goal of NMDS is to collapse information from multiple variables—often species abundances—into a two- or three-dimensional map where the distance between points reflects their biotic or abiotic similarity as closely as possible.
+PCA starts from the measurements themselves.  Often, though, what we have (or what makes the most sense) is a measure of how *different* each pair of observations is: a genetic distance between individuals, a dissimilarity in species composition between sites, or a travel distance between locations.  Principal coordinate analysis (PCoA, also called classical or metric multidimensional scaling) performs an eigen decomposition on a matrix of distances instead of a covariance matrix.  It finds the set of coordinates whose Euclidean distances reproduce the input distances as closely as possible, with the axes again ordered from the one that captures the most of the variation to the one that captures the least.
 
-The configuration is achieved by minimizing a "stress" value, a goodness-of-fit metric that represents the mismatch between the ranks of the distances in the original high-dimensional space and the ranks in the final ordination. Because NMDS is not an eigenvalue-based method, the axes are arbitrary and do not explain a specific percentage of variance; instead, the entire configuration is rotated to maximize the variance explained by the first axis for interpretability. Successful NMDS requires careful selection of an appropriate distance measure (such as Bray-Curtis) and multiple restarts from different random configurations to avoid being trapped in local stress minima.
+If the input is the ordinary Euclidean distance between observations, PCoA gives exactly the same configuration as PCA.  Its advantage is that it works with *any* distance measure, so we can choose the measure that fits the data and the question.  With non-Euclidean distances, some of the eigenvalues can come out negative; those axes cannot be drawn and are ignored when computing the proportion of variation explained.
 
-Here is an example using the beer styles dataset.
+## Principal Coordinate Analysis in R {#sec-pcoa-r .application}
+
+The `dist()` function computes the distances among the rows of a data frame (Euclidean by default) and returns them as a `dist` object, and `cmdscale()` performs the PCoA.  Asking for `eig = TRUE` returns the eigenvalues along with the coordinates.
 
 ```{r}
-library( vegan )
 beers |>
-  select( -Styles, -Yeast ) |>
-  metaMDS( trace = FALSE ) |>
-  ordiplot( )
+  select( ABV, IBU, SRM, OG, FG ) |>
+  scale() |>
+  dist() -> beer_dist
+
+pcoa.fit <- cmdscale( beer_dist, k = 2, eig = TRUE )
+names( pcoa.fit )
 ```
 
+The coordinates are in `points`, one row per observation and one column per axis.  Because these are Euclidean distances on the standardized data, the eigenvalues give the same proportions of variation as the PCA above.
+
+```{r}
+head( pcoa.fit$eig / sum( pcoa.fit$eig ) )
+```
+
+```{r}
+data.frame( Axis1 = pcoa.fit$points[ , 1 ],
+            Axis2 = pcoa.fit$points[ , 2 ],
+            Yeast = beers$Yeast ) |>
+  ggplot( aes( Axis1, Axis2, color = Yeast ) ) +
+  geom_point( size = 4 )
+```
+
+Up to the arbitrary signs of the axes, this is the same picture as the PCA.
+
+## Non-metric Multidimensional Scaling (NMDS) {#sec-nmds .theory}
+
+Non-metric multidimensional scaling (NMDS) is a robust, iterative ordination technique used in community ecology and multivariate statistics to visualize dissimilarities among samples in a reduced-dimensional space.  Unlike metric approaches such as PCA and PCoA, which preserve the distances themselves, NMDS is **non-parametric** and relies only on the rank order of the distances.  This makes it particularly effective for ecological data sets characterized by non-normal distributions, many zeros, and non-linear species responses.  The goal of NMDS is to collapse the information in many variables (often species abundances) into a two- or three-dimensional map in which the distance between points reflects their similarity as closely as possible.
+
+The configuration is found by minimizing **stress**, a goodness-of-fit measure of the mismatch between the ranks of the distances in the original high-dimensional space and the ranks in the final ordination.  As a rough guide, stress below 0.05 is an excellent representation, below 0.1 is good, below 0.2 is usable but worth interpreting with care, and above 0.3 means the points are close to arbitrarily placed.  Because NMDS is not an eigenvalue-based method, its axes do not explain a specific percentage of the variance.  The number of axes is chosen in advance (usually two), and the finished configuration is rotated so that the first axis carries the most variation among the points.  NMDS requires choosing a suitable dissimilarity measure, such as Bray-Curtis for species abundances, and it must be started from many random configurations so that it does not get stuck in a configuration that is only locally the best.
+
+## Non-metric Multidimensional Scaling in R {#sec-nmds-r .application}
+
+The `metaMDS()` function in the `vegan` library does all of this, including the repeated random starts.  By default it uses Bray-Curtis dissimilarities, and for abundance-like data it may first apply a square-root transformation, reporting what it did.  Setting `trace = FALSE` hides the progress messages from each random start.  Because those starts are random, two runs can land on slightly different configurations, so set the random number seed with `set.seed()` first (as in the permutation tests of the [Correlation](https://dyerlabteaching.github.io/Correlation/narrative.html) module) to make the result reproducible.
+
+```{r}
+#| message: false
+library( vegan )
+set.seed( 1234 )
+beers |>
+  select( ABV, IBU, SRM, OG, FG ) |>
+  metaMDS( trace = FALSE ) -> nmds.fit
+nmds.fit
+```
+
+```{r}
+#| include: false
+beer_stress <- format( nmds.fit$stress, digits = 2 )
+```
+
+The stress of this configuration is `r beer_stress`, which is a reasonable two-dimensional representation of the beer styles.  The `scores()` function extracts the coordinates of each observation (`display = "sites"`, a name inherited from community ecology) so we can plot them with `ggplot()`.
+
+```{r}
+scores( nmds.fit, display = "sites" ) |>
+  data.frame() |>
+  mutate( Yeast = beers$Yeast ) |>
+  ggplot( aes( NMDS1, NMDS2, color = Yeast ) ) +
+  geom_point( size = 4 )
+```
+
+`ordiplot()` draws a quick base-graphics version of the same thing, with the variables plotted as red crosses at the weighted average of the observations' positions.
+
+```{r}
+ordiplot( nmds.fit )
+```
+
+To compute a Bray-Curtis (or other ecological) dissimilarity matrix yourself, for example to use in a clustering, use `vegdist()`.  It works like `dist()` and returns a `dist` object.
+
+```{r}
+beers |>
+  select( ABV, IBU, SRM, OG, FG ) |>
+  vegdist( method = "bray" ) -> beer_bray
+summary( beer_bray )
+```
+
+## Hierarchical Clustering {#sec-clustering .theory}
+
+Ordination places observations in a continuous space; clustering instead puts them into groups.  Hierarchical clustering builds those groups from the bottom up.  Starting from a matrix of distances among $N$ observations, the common *agglomerative* algorithm is:
+
+1. Find the two closest of the $N$ objects.
+2. Merge them into a single new node.
+3. Recompute the distance from the new node to every remaining object, leaving $N-1$ objects.
+4. Repeat until everything has been merged into one group.
+
+The result is a **dendrogram**, a tree in which each merge is drawn at the height (distance) at which it happened.  Observations joined near the tips were very similar; groups joined near the root were very different.
+
+How step 3 measures the distance from a new node to everything else is the **linkage** method, and it shapes the tree.  *Complete* linkage uses the distance to the farthest member of the node and tends to make compact, similar-sized groups.  *Average* linkage (UPGMA) uses the mean distance to all members and is common with ecological dissimilarities.  *Single* linkage uses the nearest member and tends to chain observations together one at a time.
+
+A dendrogram becomes a set of groups when we cut it, either at a chosen height or into a chosen number of groups.  The algorithm will always produce groups, whether or not the data have any real structure, and different distance measures or linkage methods can produce different trees.  So the clusters are best treated as *hypotheses* about structure in the data, to be checked against what we know about the observations and against an ordination of the same data, rather than taken at face value.
+
+## Hierarchical Clustering in R {#sec-clustering-r .application}
+
+The `hclust()` function takes a `dist` object and builds the tree, using complete linkage by default.  Here we cluster the beer styles on the standardized Euclidean distances computed for the PCoA.
+
+```{r}
+beer_tree <- hclust( beer_dist )
+beer_tree
+```
+
+Plotting the object draws the dendrogram, and the `labels` argument puts the style names at the tips.
+
+```{r}
+#| fig-height: 9
+plot( beer_tree, labels = beers$Styles, cex = 0.5 )
+```
+
+A different linkage is chosen with the `method` argument, for example `hclust( beer_dist, method = "average" )`.  To cut the tree into groups, `cutree()` takes either the number of groups (`k`) or a height (`h`) and returns the group to which each observation belongs, in the same order as the original data.
+
+```{r}
+groups <- cutree( beer_tree, k = 4 )
+table( groups, beers$Yeast )
+```
+
+The four groups do not line up with yeast type.  Plotting the clusters on the PCA shows where they come from.
+
+```{r}
+predicted |>
+  mutate( Cluster = factor( groups ) ) |>
+  ggplot( aes( PC1, PC2, color = Cluster ) ) +
+  geom_point( size = 4 )
+```
+
+The groups fall mostly along PC1.  The largest group holds the lighter, milder styles, the next the mid-strength ones, and the two small groups split the strongest styles into very bitter ones and maltier, less bitter ones.  Comparing a clustering with an ordination of the same data like this is a good habit: when the clusters form separate clouds in the ordination, the grouping is well supported; when they simply slice up a continuous cloud, the tree is imposing groups on what is really a gradient.
 
 [^1]: Pielou EC, (1984) The interpretation of ecological data: A primer on classification and ordination.  288pg. ISBN: [978-0-471-88950-2](https://www.wiley.com/en-us/The+Interpretation+of+Ecological+Data%3A+A+Primer+on+Classification+and+Ordination-p-9780471889502)
-

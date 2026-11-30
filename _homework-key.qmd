@@ -1,0 +1,100 @@
+---
+title: "Ordination Techniques Homework"
+subtitle: "Answer key"
+author: "Rodney Dyer"
+date: today
+abstract: |
+  Using the percent cover of 44 plant and lichen species at 24 reindeer-grazed lichen pastures, this document ordinates the sites with NMDS, clusters them by Bray-Curtis dissimilarity, and finds that the main axis of community variation tracks the soil fertility gradient, although the communities, like the soils, vary continuously rather than falling into distinct types.
+format: dyerlab-html
+---
+
+## Methods
+
+> **Data.** We used the lichen pasture data of Väre et al. (1995), available in the `vegan` library: the percent cover of 44 species of lichens, mosses, and vascular plants (`varespec`) and 14 soil variables (`varechem`) measured at the same 24 sites. To describe the soils, we standardized the soil variables and performed a principal component analysis with `prcomp()`, as in the worked example.
+
+```{r}
+#| message: false
+library( tidyverse )
+library( vegan )
+data( varechem )
+data( varespec )
+
+soil_pca <- prcomp( varechem, scale. = TRUE )
+
+varechem |>
+  scale() |>
+  dist() |>
+  hclust() |>
+  cutree( k = 3 ) -> soil_groups
+```
+
+> **Ordination.** Species cover data contain many zeros and are far from normally distributed, so we ordinated the sites by their communities with a two-dimensional non-metric multidimensional scaling (NMDS) of Bray-Curtis dissimilarities, using `metaMDS()` with its default random restarts. We set the random seed so that the configuration is reproducible.
+
+```{r}
+set.seed( 1234 )
+spec_nmds <- metaMDS( varespec, distance = "bray", k = 2, trace = FALSE )
+spec_nmds
+```
+
+> **Clustering.** We computed the Bray-Curtis dissimilarities among sites with `vegdist()`, clustered them with average linkage, and cut the tree into three groups.
+
+```{r}
+spec_tree <- hclust( vegdist( varespec, method = "bray" ), method = "average" )
+plot( spec_tree, xlab = "Site" )
+
+spec_groups <- cutree( spec_tree, k = 3 )
+table( spec_groups )
+```
+
+The sites are plotted on the two NMDS axes, colored by community cluster, in @fig-nmds.
+
+```{r}
+#| label: fig-nmds
+#| fig-cap: "Twenty-four lichen pasture sites on a two-dimensional NMDS of Bray-Curtis dissimilarities in the cover of 44 species, colored by their average-linkage community cluster."
+scores( spec_nmds, display = "sites" ) |>
+  data.frame() |>
+  mutate( Cluster = factor( spec_groups ) ) -> spec_scores
+
+ggplot( spec_scores, aes( NMDS1, NMDS2, color = Cluster ) ) +
+  geom_point( size = 4 )
+```
+
+> **Comparing communities to soils.** We tested whether each site's score on the first NMDS axis was correlated with its score on the first soil principal component, using a Pearson correlation with `cor.test()`.
+
+```{r}
+fit_cor <- cor.test( spec_scores$NMDS1, soil_pca$x[ , 1 ] )
+fit_cor
+```
+
+### Reporting values
+
+```{r}
+N <- nrow( varespec )
+S <- ncol( varespec )
+stress <- format( spec_nmds$stress, digits = 2 )
+sizes <- paste( table( spec_groups ), collapse = ", " )
+r <- format( fit_cor$estimate, digits = 2 )
+r2 <- format( fit_cor$estimate^2, digits = 2 )
+P <- format( fit_cor$p.value, digits = 2 )
+df_cor <- fit_cor$parameter
+```
+
+## Results
+
+The NMDS of the `r S` species at the `r N` sites reached a stress of `r stress`, which is usable for interpretation but means the two-dimensional map distorts some of the rank order of the community dissimilarities, so small differences in position should not be over-read (@fig-nmds). Cutting the average-linkage tree into three groups gave clusters of `r sizes` sites. The third cluster is a single site that differs from all the others, and the two large clusters divide the sites along NMDS1 but abut each other rather than forming separate clouds, so, like the soils, the communities are better described as a gradient than as distinct types. That gradient is related to the soils: site scores on the first NMDS axis were significantly correlated with scores on the first soil principal component (*r* = `r r`, *t*~`r df_cor`~, *P* = `r P`), so the main axis of community variation follows the soil fertility gradient, the two sharing about `r r2` of their variation. (The sign of *r* only reflects the arbitrary orientation of the two axes.)
+
+## Questions
+
+**Why does NMDS report a stress value rather than the variation explained by each axis?**  PCA and PCoA are eigen decompositions, so the eigenvalue of each axis is the variance along it and the axes partition the total variation.  NMDS is not; it is an iterative search for a configuration in a fixed number of dimensions whose distances have the same rank order as the original dissimilarities.  There is no decomposition of variance to divide among the axes, so the only summary is how well the whole configuration matches the ranks, which is the stress.  A stress of `r stress` says this map is a fair but imperfect picture of the communities.
+
+**Do the community clusters match the soil clusters?**
+
+```{r}
+table( Soil = soil_groups, Community = spec_groups )
+```
+
+Only partly.  Most sites in each of the two large soil clusters fall in one of the two large community clusters, but several sites switch, and the small clusters are different sites in the two analyses.  Since both sets of sites lie along continuous gradients rather than in separate clouds, the boundaries between clusters are drawn through the middle of a continuum and shift with the data, distance, and linkage used.  Neither set of clusters should be treated as real habitat or community types; the gradient, and the correlation between the two gradients, is the robust result.
+
+## Reference
+
+Väre H, Ohtonen R, Oksanen J. (1995) Effects of reindeer grazing on understorey vegetation in dry *Pinus sylvestris* forests. *Journal of Vegetation Science* 6: 523–530.

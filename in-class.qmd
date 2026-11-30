@@ -1,10 +1,80 @@
 ---
-title: "In Class Activity - Ordination"
+title: "In Class Activity - Ordination Techniques"
 format: dyerlab-html
 ---
 
-## Examples
+```{r setup}
+#| message: false
+library( tidyverse )
+```
 
+In this activity we use ordination and clustering to look for structure among individual Sonoran Desert bark beetles, *Araptus attenuatus*, collected across Baja California.  Each beetle was genotyped at several loci, and each allele has been turned into its own column, so the data are a wide table of numbers, which is exactly the kind of data ordination was made for.
 
-This in-class file is used for demonstrating individual examples related to this topic and is kept as a persistent record of examples provided during lectures.
+## The Data
 
+The genotypes are in the course data repository.  Each of the 363 rows is a beetle and each of the 58 columns (`L1` to `L58`) is one allele, coded `0`, `0.5`, or `1` as the proportion of that beetle's genotype at its locus that carries the allele (absent, one copy, or two copies).
+
+```{r}
+url <- "https://dyerlabteaching.github.io/CourseData/Genetic/mv_genos.csv"
+mv_genos <- read_csv( url )
+dim( mv_genos )
+```
+
+```{r}
+mv_genos[ 1:6, 1:10 ]
+```
+
+## The Question
+
+> Do these beetles fall into distinct genetic groups, or do they vary continuously?
+
+We will work through this together.
+
+1. Every column in `mv_genos` is measured on the same scale (a proportion between 0 and 1).  Should you standardize the columns before a principal component analysis?  Explain why or why not, then run the PCA with `prcomp()` and assign it to `fit.pca`.
+
+```{r}
+# Your code here
+
+```
+
+2. How much of the total variation do the first two axes explain together?  Plot the variance on each axis.  How many axes would you need to describe most of the variation?
+
+```{r}
+# Your code here
+
+```
+
+3. Plot each beetle on the first two principal components.  Describe what you see: one cloud, a gradient, or separate groups?
+
+```{r}
+# Your code here
+
+```
+
+4. Which five alleles have the largest loadings (in absolute value) on PC1?  What does it mean, in genetic terms, for a beetle to sit at one end of that axis rather than the other?
+
+```{r}
+# Your code here
+
+```
+
+5. Compute the Euclidean distances among beetles with `dist()`, build a hierarchical clustering with `hclust()`, and plot the dendrogram.  With 363 tips the labels are unreadable, so use `labels = FALSE`.
+
+```{r}
+# Your code here
+
+```
+
+6. Cut the tree into three groups with `cutree()`.  How many beetles are in each group?
+
+```{r}
+# Your code here
+
+```
+
+7. Color your PCA plot from question 3 by cluster.  Do the clusters correspond to separate clouds in the ordination?  Try the same clustering with `method = "average"`.  Do the groups change, and what does that tell you about how much to trust them?
+
+```{r}
+# Your code here
+
+```

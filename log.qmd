@@ -5,13 +5,14 @@ format: dyerlab-html
 
 > Daily updates on progress for the course in each section.
 
-## 2026-08-24
+## 2026-11-30
 
-- `narrative.qmd`'s setup chunk has a commented-out `library(rgl)` block (3D plotting + `webgl` knitr hook) that was never re-enabled. Left disabled during this render pass because `rgl` requires the X11 subsystem, which isn't available in this environment. **TODO:** either install XQuartz/X11 and re-enable this block, or replace the 3D visualization with a non-`rgl` alternative (e.g. `plotly`) that doesn't need X11.
+Brought the module up to the current standards:
 
-## 2026-10-12
-
-- **TODO:** Rendering `slides.qmd` warns that a literal `:::` was found in the document, meaning a fenced div isn't opened or closed properly. The likely culprit is the `:::` on the last line (≈397), right after the Peter Sellers gif on the closing "Questions" slide, which has no matching opener. Check whether it was meant to close a div (e.g. a `.middle`/centering wrapper) or should be deleted, then re-render and confirm the warning is gone.
+- **Narrative:** split into theory → application pairs with linked ids (`#sec-ordination`, `#sec-pca`, `#sec-pcoa`, `#sec-nmds`, `#sec-clustering`, each with a `-r` partner). Added Principal Coordinate Analysis and Hierarchical Clustering sections (the slides, README objectives, and homework use them; the narrative had neither). Fixed the variance-explained calculation (it divided standard deviations rather than variances, and the hard-coded "63% / 31%" did not match), added standardization (`scale. = TRUE`, the unscaled PCA is just `IBU`), loadings interpretation, `set.seed()` before `metaMDS()`, and `scores()` / `vegdist()` / `cutree()`. All numbers in the text are inline values. The old `rgl` TODO is moot: the block is gone.
+- **Slides:** the PCA slides showed code reading `mv_genos.csv` but a hidden chunk ran `gstudio::arapat`; they now read the CSV (so no `gstudio` and no species coloring). PCoA now uses `cmdscale()` on `dist()` instead of `prcomp()` on a distance matrix; `princomp()` → `prcomp()` to match the narrative. Fixed the covariance-matrix formula and indices, typos (Desconstruction, Othoginal, Assymptotic, …), and removed the stray `:::` on the last slide (the 2026-10-12 warning). Added `cutree()` and clusters-on-PCA slides.
+- **In-class:** real skeleton on `mv_genos.csv` (PCA, loadings, `hclust()`, `cutree()`, clusters on the PCA).
+- **Homework:** new, following `HOMEWORK-DESIGN-GUIDE.md`; worked example is a PCA + clustering of `vegan::varechem` soils, the student does NMDS + clustering of `varespec` and correlates NMDS1 with soil PC1. Answer key in `_homework-key.qmd`.
 
 ## Copy-Edit Log — Ordination
 

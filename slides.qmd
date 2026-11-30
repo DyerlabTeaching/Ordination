@@ -7,20 +7,20 @@ format: dyerlab-revealjs
 
 ## Overall Impetus
 
-There are many times when we have several columns of data recorded on indiviudal observations.
+There are many times when we have several columns of data recorded on individual observations.
 
-- Genotypes of individuals from seveal populations    
+- Genotypes of individuals from several populations    
 - Species counts across sampling locations    
 - Climatic data (e.g., water/temperature) measured at several locations  
 
 
 ## Consequences
 
-Some of the consequences of this is that we may have problems:  
+As a consequence, we may have trouble:  
 
 - Visualizing more than 2-3 dimensions of the data  
-- Understand which subset of the data are correlated (and thus redundant)  
-- Trouble identifying signal from noise
+- Understanding which subset of the data are correlated (and thus redundant)  
+- Identifying signal from noise
 
 
 :::{.fragment}
@@ -30,7 +30,7 @@ Are there methods for visualization and quantification of data like this?
 
 # Eigen Structure {background-color="black" background-image="media/contour.png" background-size="initial" background-position="right"}
 
-## Eigen Desconstruction
+## Eigen Decomposition
 
 > A method to factor high dimensional data into additive subcomponents
 
@@ -40,21 +40,20 @@ Just like you can factor the equation $-6x^2 + 5x + 4 = 0$ into the factors $(2x
 
 ## Way Cool Matrix Algebra
 
-Consider the matrix of data $X$ with $N$ rows and $K$ columns.  The variance of each of the $K$ data columns and their covariances, can be represented as an $KxK$ covariance matrix and is derived from this fancy formula.
+Consider the matrix of data $X$ with $N$ rows and $K$ columns.  The variance of each of the $K$ data columns and their covariances, can be represented as a $K \times K$ covariance matrix.  If each column of $X$ is first centered on its mean, it is:
 
 &nbsp;
 
-$S = X'[X'X]^{-1}X$
+$S = \frac{1}{N-1} X'X$
 
 ## &nbsp;
 
 $$
 S = \left[ \begin{array}{cccc}
-\sigma_A^2 & \sigma_{AB}^2 & \ldots & \sigma_{AK}^2 \\
-\sigma_{BA}^2 & \sigma_{B}^2 & \ldots & \sigma_{AK}^2 \\
-\sigma_{CA}^2 & \sigma_{BC}^2 & \ddots & \sigma_{AK}^2 \\
-\vdots & \vdots & \vdots & \vdots \\
-\sigma_{KA}^2 & \sigma_{KD}^2 & \ldots & \sigma_{K}^2 \\
+\sigma_A^2 & \sigma_{AB} & \ldots & \sigma_{AK} \\
+\sigma_{BA} & \sigma_{B}^2 & \ldots & \sigma_{BK} \\
+\vdots & \vdots & \ddots & \vdots \\
+\sigma_{KA} & \sigma_{KB} & \ldots & \sigma_{K}^2 \\
 \end{array}\right]
 $$
 
@@ -64,14 +63,14 @@ $$
 So we can partition this matrix as:
 
 $$
-S = \sum_{i=1}^K \lambda_{i} \ell^\prime_i \ell_i
+S = \sum_{i=1}^K \lambda_{i} \ell_i \ell^\prime_i
 $$
 
 Where:  
 
-- $\lambda_i$ is a scaling number, and 
+- $\lambda_i$ is a scaling number (the eigenvalue), and 
 
-- $\ell_i$ is a 1xK vector of values.
+- $\ell_i$ is a vector of $K$ values (the loadings).
 
 
 ## Principal Component Rotations
@@ -113,7 +112,7 @@ ggMarginal( p, type="densigram")
 ## &nbsp; {background-color="white" background-image="media/flickr_51206994494.jpg" background-size="initial" background-position="center"}
 --> 
 
-## Creating Othoginal Data
+## Creating Orthogonal Data
 
 The transformation you are doing is based upon applying a <font color="red">linear transformation</font> of the original data from its *previous* coordinate space into an *identically sized* new coordinate space.
 
@@ -124,20 +123,11 @@ The transformation you are doing is based upon applying a <font color="red">line
 
 The `mv_genos.csv` file in the course data repository has the multivariate genotypes for 363 beetles from Baja California.
 
-```{r, echo=TRUE, eval=FALSE}
-data <- read_csv( "https://dyerlabteaching.github.io/CourseData/Genetic/mv_genos.csv")
-fit.pca <- princomp( data )
-names( fit.pca )
-```
-
-
-```{r echo=FALSE}
-library( gstudio )
-data( arapat )
-mv_genos <- to_mv( arapat ) 
-rownames( mv_genos ) <- make.names(rownames(mv_genos), unique=TRUE)
-colnames( mv_genos ) <- paste( "L", 1:ncol(mv_genos), sep="")
-fit.pca <- princomp( mv_genos )
+```{r}
+#| message: false
+url <- "https://dyerlabteaching.github.io/CourseData/Genetic/mv_genos.csv"
+mv_genos <- read_csv( url )
+fit.pca <- prcomp( mv_genos )
 names( fit.pca )
 ```
 
@@ -145,7 +135,7 @@ names( fit.pca )
 ## The Loadings
 
 ```{r}
-fit.pca$loadings[,1]
+fit.pca$rotation[,1]
 ```
 
 ## Loadings
@@ -153,24 +143,21 @@ fit.pca$loadings[,1]
 ```{r}
 #| echo: false
 data.frame( Variable = colnames(mv_genos), 
-            Loading = fit.pca$loadings[,1] ) |> 
+            Loading = fit.pca$rotation[,1] ) |> 
   ggplot( aes(Variable, Loading) ) + 
   geom_col() + theme_minimal() + 
   scale_x_discrete( guide = guide_axis( n.dodge = 3 ) )
-  
-  
-  # theme( axis.text.x = element_text(angle = 45 ) )
 
 ```
 
-## Orthoginal Axes
+## Orthogonal Axes
 
 ```{r}
 #| echo: false
 data.frame( Variable = c( colnames(mv_genos), 
                           colnames(mv_genos)),
-            Loading = c( fit.pca$loadings[,1],
-                         fit.pca$loadings[,2] ),
+            Loading = c( fit.pca$rotation[,1],
+                         fit.pca$rotation[,2] ),
             Axis = factor(rep( 1:2, each=ncol(mv_genos) ) ) ) |> 
   ggplot( aes(Variable, Loading) ) + 
   geom_col(position="dodge") + theme_minimal() + 
@@ -183,8 +170,8 @@ data.frame( Variable = c( colnames(mv_genos),
 
 
 ```{r}
-a <- fit.pca$loadings[,1]
-b <- fit.pca$loadings[,2]
+a <- fit.pca$rotation[,1]
+b <- fit.pca$rotation[,2]
 
 angle <- function(x,y){
   dot.prod <- x%*%y 
@@ -223,10 +210,10 @@ summary( fit.pca )
 plot( fit.pca )
 ```
 
-## Assymptotic Description
+## Cumulative Variance Explained
 
 ```{r}
-x <- summary( fit.pca )$sdev^2
+x <- fit.pca$sdev^2
 data.frame( Axis = 1:length(x), 
             Variance  = cumsum( (x/sum(x)) ) ) |> 
   ggplot( aes(Axis,Variance) ) + 
@@ -238,21 +225,11 @@ data.frame( Axis = 1:length(x),
 
 ## Visualizing
 
-```{r eval=FALSE}
-predict( fit.pca ) |> data.frame() |> 
-  mutate( Species = arapat$Species) -> pred.pca 
-ggplot( pred.pca, aes(Comp.1,Comp.2,color=Species) ) + 
-  geom_point()  +  theme( legend.position = "none")
-```
-
-
-```{r echo=FALSE}
-predict( fit.pca ) |>
-  data.frame() |>
-  mutate( Species = arapat$Species) -> pred.pca 
-ggplot( pred.pca, aes(Comp.1,Comp.2,color=Species) ) + 
-  geom_point()  + 
-  theme( legend.position = "none")
+```{r}
+predict( fit.pca ) |> 
+  data.frame() -> pred.pca 
+ggplot( pred.pca, aes(PC1, PC2) ) + 
+  geom_point()
 ```
 
 
@@ -272,23 +249,29 @@ fviz_pca_biplot( fit.pca, col.ind="#aaa" )
 Like PCA but using distance matrices instead of raw data.
 
 ```{r}
-D.Euc <- genetic_distance(arapat, mode="Euclidean")
-dim(D.Euc)
-fit.gendist <- prcomp( D.Euc, center = TRUE)
+D.Euc <- dist( mv_genos )
+fit.pcoa <- cmdscale( D.Euc, k = 2, eig = TRUE )
+names( fit.pcoa )
 ```
 
 
-## &nbsp;
+## Variation Explained
+
 ```{r}
-summary( fit.gendist )
+head( fit.pcoa$eig / sum( fit.pcoa$eig ) )
 ```
 
+With Euclidean distances, PCoA gives the same answer as PCA.
 
 
 ## &nbsp;
 
-```{r echo=FALSE}
-fviz_pca_biplot( fit.gendist )
+```{r}
+#| echo: false
+data.frame( Axis1 = fit.pcoa$points[,1], 
+            Axis2 = fit.pcoa$points[,2] ) |> 
+  ggplot( aes(Axis1, Axis2) ) + 
+  geom_point()
 ```
 
 
@@ -325,7 +308,7 @@ A technique to build a representation of similarity between objects.
 
 1. Find the two closest of the N objects.  
 2. Merge them together and find the mean of their location, this is the new node.  
-3. Find the two closes of the $N-1$ objects.  
+3. Find the two closest of the $N-1$ objects.  
 4. Repeat until they are all done.  
 
 
@@ -338,10 +321,10 @@ A technique to build a representation of similarity between objects.
 
 ## Visualizing From Distance Views
 
-Requires that the `matrix` objects actually be turned into `dist` objects (which are `matrix` objects with constraints).
+`hclust()` takes a `dist` object, the lower triangle of the distance matrix.
 
 ```{r}
-dist( D.Euc[1:7,1:7] )
+dist( mv_genos[1:7,] )
 ```
 
 
@@ -351,15 +334,14 @@ dist( D.Euc[1:7,1:7] )
 
 ::: {.column width="50%"}
 ```{r}
-d <- dist( D.Euc )
-h <- hclust( d )
+h <- hclust( D.Euc )
 h
 ```
 :::
 
 ::: {.column width="50%"}
 ```{r}
-plot(h)
+plot( h, labels = FALSE )
 ```
 :::
 
@@ -370,13 +352,36 @@ plot(h)
 
 
 
-# Interactive Plots
+## Cutting the Tree
+
+`cutree()` turns the dendrogram into groups, either `k` groups or at height `h`.
+
+```{r}
+groups <- cutree( h, k = 4 )
+table( groups )
+```
+
+
+## Clusters in Ordination Space
+
+```{r}
+pred.pca |>
+  mutate( Cluster = factor( groups ) ) |>
+  ggplot( aes(PC1, PC2, color = Cluster) ) +
+  geom_point()
+```
+
+
+## Interactive Plots
+
+`dendroNetwork()` needs a label for every tip.
 
 ```{r}
 library( networkD3 )
-dendroNetwork( h, height=400, 
+h$labels <- paste( "Ind", 1:nrow( mv_genos ) )
+dendroNetwork( h, height=400,
                zoom=TRUE,
-               textColour = c("red","green","orange","blue")[cutree(h,4)])
+               textColour = c("red","green","orange","blue")[groups])
 ```
 
 
@@ -394,4 +399,3 @@ dendroNetwork( h, height=400,
 If you have any questions, please feel free to either post them as an "Issue" on your copy of this GitHub Repository, post to the [Canvas](https://canvas.vcu.edu) discussion board for the class, or drop me an [email](mailto://rjdyer@vcu.edu).
 
 ![](media/peter_sellers.gif){.middle fig-alt="Peter Sellers looking bored" fig-align="center" width="500"}
-:::

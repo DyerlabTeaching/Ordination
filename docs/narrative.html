@@ -136,174 +136,156 @@ window.Quarto = {
 <p>Ordination is a collective term for multivariate techniques which summarize a multidimensional dataset in such a way that when it is projected onto a low dimensional space, any intrinsic pattern the data may possess becomes apparent upon visual inspection<a href="#fn1" class="footnote-ref" id="fnref1" role="doc-noteref"><sup>1</sup></a>.</p>
 </blockquote>
 <!-- END module:header -->
-<p>Ordination is a technique to take high-dimensional data and to represent it in a lower dimensional context.</p>
-<p>One of the largest challenges in data analysis is the ability to understand and gain inferences from it! This is especially compounded when we have many different kinds of data describing our individual observations. For example, at a particular vernal pool, we may have measured pool size, pool depth, elevation, rainfall, temperature, canopy cover, pH, aquatic vegetation, species1 density, species2 density, etc. To describe all of these variables we could either plot all combinations of them <em>or</em> be a bit clever and use some ordination approaches.</p>
-<p>For this activity, I am going to use the beer styles as a data set in explaining a couple of different types of ordination. It is available as the raw CSV file.</p>
+<p>Ordination is a set of techniques for taking high-dimensional data and representing it in a lower-dimensional space that we can actually look at.</p>
+<p>In this module we cover:</p>
+<ol type="1">
+<li>Principal component analysis (PCA), which rotates the original measurements onto new, uncorrelated axes,</li>
+<li>Principal coordinate analysis (PCoA), which does the same thing starting from a matrix of distances,</li>
+<li>Non-metric multidimensional scaling (NMDS), which keeps only the rank order of those distances, and</li>
+<li>Hierarchical clustering, which groups observations by how similar they are.</li>
+</ol>
+<section id="sec-ordination" class="level2 theory">
+<h2 class="theory anchored" data-anchor-id="sec-ordination">Why Ordination?</h2>
+<p>One of the largest challenges in data analysis is understanding the data well enough to draw inferences from it. This is especially hard when many different kinds of measurements describe each observation. At a single vernal pool, for example, we may have measured pool size, pool depth, elevation, rainfall, temperature, canopy cover, pH, aquatic vegetation, and the density of several species. With <span class="math inline">\(K\)</span> variables there are <span class="math inline">\(K(K-1)/2\)</span> pairs of them to plot, so ten variables already give 45 scatter plots, and no single plot shows how all of the observations relate to each other at once.</p>
+<p>Measurements like these are also rarely independent. Deep pools tend to be large pools, and warm sites tend to be low sites, so several of the variables carry overlapping information. Ordination takes advantage of that redundancy. It finds a small number of new axes, each a summary of many of the original variables, onto which the observations can be projected so that the main patterns among them show up in a single two-dimensional plot. The rest of this module covers four ways of doing that, which differ in what they start from (the raw measurements or the distances between observations) and in what they try to preserve.</p>
+</section>
+<section id="sec-ordination-r" class="level2 application">
+<h2 class="application anchored" data-anchor-id="sec-ordination-r">Multivariate Data in R</h2>
+<p>As an example data set we will use the characteristics of 100 beer styles. It is available as a CSV file in the course data repository.</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>url <span class="ot">&lt;-</span> <span class="st">"https://dyerlabteaching.github.io/CourseData/Miscellaneous/Beer_Styles.csv"</span></span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="fu">read_csv</span>( url ) <span class="sc">|&gt;</span></span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>( <span class="at">Yeast =</span> <span class="fu">as.factor</span>( Yeast ) ) <span class="ot">-&gt;</span> data</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<div class="cell-output cell-output-stderr">
-<pre><code>Rows: 100 Columns: 12
-── Column specification ────────────────────────────────────────────────────────
-Delimiter: ","
-chr  (2): Styles, Yeast
-dbl (10): ABV_Min, ABV_Max, IBU_Min, IBU_Max, SRM_Min, SRM_Max, OG_Min, OG_M...
-
-ℹ Use `spec()` to retrieve the full column specification for this data.
-ℹ Specify the column types or set `show_col_types = FALSE` to quiet this message.</code></pre>
-</div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(data)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>( tidyverse )</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>url <span class="ot">&lt;-</span> <span class="st">"https://dyerlabteaching.github.io/CourseData/Miscellaneous/Beer_Styles.csv"</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="fu">read_csv</span>( url ) <span class="sc">|&gt;</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>( <span class="at">Yeast =</span> <span class="fu">as.factor</span>( Yeast ) ) <span class="ot">-&gt;</span> data</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>( data )</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>    Styles             Yeast       ABV_Min         ABV_Max      
- Length:100         Ale   :69   Min.   :2.400   Min.   : 3.200  
- Class :character   Either: 4   1st Qu.:4.200   1st Qu.: 5.475  
- Mode  :character   Lager :27   Median :4.600   Median : 6.000  
-                                Mean   :4.947   Mean   : 6.768  
-                                3rd Qu.:5.500   3rd Qu.: 8.000  
-                                Max.   :9.000   Max.   :14.000  
-    IBU_Min         IBU_Max          SRM_Min         SRM_Max     
- Min.   : 0.00   Min.   :  8.00   Min.   : 2.00   Min.   : 3.00  
- 1st Qu.:15.00   1st Qu.: 25.00   1st Qu.: 3.50   1st Qu.: 7.00  
- Median :20.00   Median : 35.00   Median : 8.00   Median :17.00  
- Mean   :21.97   Mean   : 38.98   Mean   : 9.82   Mean   :17.76  
- 3rd Qu.:25.00   3rd Qu.: 45.00   3rd Qu.:14.00   3rd Qu.:22.00  
- Max.   :60.00   Max.   :120.00   Max.   :30.00   Max.   :40.00  
-     OG_Min          OG_Max          FG_Min          FG_Max     
- Min.   :1.026   Min.   :1.032   Min.   :0.998   Min.   :1.006  
- 1st Qu.:1.040   1st Qu.:1.052   1st Qu.:1.008   1st Qu.:1.012  
- Median :1.046   Median :1.060   Median :1.010   Median :1.015  
- Mean   :1.049   Mean   :1.065   Mean   :1.009   Mean   :1.016  
- 3rd Qu.:1.056   3rd Qu.:1.075   3rd Qu.:1.010   3rd Qu.:1.018  
- Max.   :1.080   Max.   :1.130   Max.   :1.020   Max.   :1.040  </code></pre>
+<pre><code>       Styles       Yeast       ABV_Min         ABV_Max          IBU_Min     
+ Length   :100   Ale   :69   Min.   :2.400   Min.   : 3.200   Min.   : 0.00  
+ N.unique :100   Either: 4   1st Qu.:4.200   1st Qu.: 5.475   1st Qu.:15.00  
+ N.blank  :  0   Lager :27   Median :4.600   Median : 6.000   Median :20.00  
+ Min.nchar:  4               Mean   :4.947   Mean   : 6.768   Mean   :21.97  
+ Max.nchar: 27               3rd Qu.:5.500   3rd Qu.: 8.000   3rd Qu.:25.00  
+                             Max.   :9.000   Max.   :14.000   Max.   :60.00  
+    IBU_Max          SRM_Min         SRM_Max          OG_Min     
+ Min.   :  8.00   Min.   : 2.00   Min.   : 3.00   Min.   :1.026  
+ 1st Qu.: 25.00   1st Qu.: 3.50   1st Qu.: 7.00   1st Qu.:1.040  
+ Median : 35.00   Median : 8.00   Median :17.00   Median :1.046  
+ Mean   : 38.98   Mean   : 9.82   Mean   :17.76   Mean   :1.049  
+ 3rd Qu.: 45.00   3rd Qu.:14.00   3rd Qu.:22.00   3rd Qu.:1.056  
+ Max.   :120.00   Max.   :30.00   Max.   :40.00   Max.   :1.080  
+     OG_Max          FG_Min          FG_Max     
+ Min.   :1.032   Min.   :0.998   Min.   :1.006  
+ 1st Qu.:1.052   1st Qu.:1.008   1st Qu.:1.012  
+ Median :1.060   Median :1.010   Median :1.015  
+ Mean   :1.065   Mean   :1.009   Mean   :1.016  
+ 3rd Qu.:1.075   3rd Qu.:1.010   3rd Qu.:1.018  
+ Max.   :1.130   Max.   :1.020   Max.   :1.040  </code></pre>
 </div>
 </div>
-<p>These data give ranges of values but it is probably easier if we just take the midpoint of the range.</p>
+<p>Each style is described by a range of values, so we will use the midpoint of each range.</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>data <span class="sc">|&gt;</span></span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>( <span class="at">ABV=</span>( ABV_Max<span class="sc">+</span>ABV_Min)<span class="sc">/</span><span class="dv">2</span>,</span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>          <span class="at">IBU=</span>( IBU_Max<span class="sc">+</span>IBU_Min)<span class="sc">/</span><span class="dv">2</span>,</span>
-<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>          <span class="at">SRM=</span>( SRM_Max<span class="sc">+</span>SRM_Min)<span class="sc">/</span><span class="dv">2</span>,</span>
-<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>          <span class="at">OG=</span>( OG_Max<span class="sc">+</span>OG_Min)<span class="sc">/</span><span class="dv">2</span>,</span>
-<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>          <span class="at">FG=</span>( FG_Max<span class="sc">+</span>FG_Min)<span class="sc">/</span><span class="dv">2</span> )  <span class="sc">|&gt;</span></span>
-<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>( Styles, Yeast, ABV, IBU, SRM, OG, FG) <span class="ot">-&gt;</span> beers</span>
-<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>( beers)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>data <span class="sc">|&gt;</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>( <span class="at">ABV =</span> ( ABV_Max <span class="sc">+</span> ABV_Min ) <span class="sc">/</span> <span class="dv">2</span>,</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>          <span class="at">IBU =</span> ( IBU_Max <span class="sc">+</span> IBU_Min ) <span class="sc">/</span> <span class="dv">2</span>,</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>          <span class="at">SRM =</span> ( SRM_Max <span class="sc">+</span> SRM_Min ) <span class="sc">/</span> <span class="dv">2</span>,</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>          <span class="at">OG =</span> ( OG_Max <span class="sc">+</span> OG_Min ) <span class="sc">/</span> <span class="dv">2</span>,</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>          <span class="at">FG =</span> ( FG_Max <span class="sc">+</span> FG_Min ) <span class="sc">/</span> <span class="dv">2</span> ) <span class="sc">|&gt;</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>( Styles, Yeast, ABV, IBU, SRM, OG, FG ) <span class="ot">-&gt;</span> beers</span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>( beers )</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>    Styles             Yeast         ABV              IBU       
- Length:100         Ale   :69   Min.   : 2.850   Min.   : 5.00  
- Class :character   Either: 4   1st Qu.: 4.900   1st Qu.:21.38  
- Mode  :character   Lager :27   Median : 5.300   Median :26.25  
-                                Mean   : 5.857   Mean   :30.48  
-                                3rd Qu.: 6.750   3rd Qu.:37.50  
-                                Max.   :11.500   Max.   :90.00  
-      SRM              OG              FG       
- Min.   : 2.50   Min.   :1.030   Min.   :1.003  
- 1st Qu.: 5.00   1st Qu.:1.047   1st Qu.:1.010  
- Median :12.75   Median :1.052   Median :1.012  
- Mean   :13.79   Mean   :1.057   Mean   :1.013  
- 3rd Qu.:18.00   3rd Qu.:1.065   3rd Qu.:1.014  
- Max.   :35.00   Max.   :1.100   Max.   :1.029  </code></pre>
+<pre><code>       Styles       Yeast         ABV              IBU             SRM       
+ Length   :100   Ale   :69   Min.   : 2.850   Min.   : 5.00   Min.   : 2.50  
+ N.unique :100   Either: 4   1st Qu.: 4.900   1st Qu.:21.38   1st Qu.: 5.00  
+ N.blank  :  0   Lager :27   Median : 5.300   Median :26.25   Median :12.75  
+ Min.nchar:  4               Mean   : 5.857   Mean   :30.48   Mean   :13.79  
+ Max.nchar: 27               3rd Qu.: 6.750   3rd Qu.:37.50   3rd Qu.:18.00  
+                             Max.   :11.500   Max.   :90.00   Max.   :35.00  
+       OG              FG       
+ Min.   :1.030   Min.   :1.003  
+ 1st Qu.:1.047   1st Qu.:1.010  
+ Median :1.052   Median :1.012  
+ Mean   :1.057   Mean   :1.013  
+ 3rd Qu.:1.065   3rd Qu.:1.014  
+ Max.   :1.100   Max.   :1.029  </code></pre>
 </div>
 </div>
-<p>Excellent. If we look at the data now, we can see that there is a moderate amount of correlation between data types and all of the characteristics are spread reasonably well across the Yeast types. Here is a pairwise plot of all the data using the <code>GGally::ggpairs()</code> function.</p>
+<p>These five variables are alcohol by volume (<code>ABV</code>), bitterness (<code>IBU</code>, international bitterness units), color (<code>SRM</code>, standard reference method), and the original and final gravity of the wort (<code>OG</code> and <code>FG</code>). A pairwise plot of all of them, made with <code>GGally::ggpairs()</code>, shows a moderate amount of correlation among the variables, and every characteristic is spread reasonably well across the yeast types.</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(GGally)</span>
-<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>beers <span class="sc">|&gt;</span></span>
-<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>( <span class="sc">-</span>Styles ) <span class="sc">|&gt;</span></span>
-<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ggpairs</span>() </span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>( GGally )</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>beers <span class="sc">|&gt;</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>( <span class="sc">-</span>Styles ) <span class="sc">|&gt;</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ggpairs</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output-display">
 <div>
 <figure class="figure">
-<p><img src="narrative_files/figure-html/unnamed-chunk-3-1.png" class="img-fluid figure-img" width="672"></p>
-</figure>
-</div>
-</div>
-</div>
-<section id="principal-component-analyses" class="level2 theory application">
-<h2 class="theory application anchored" data-anchor-id="principal-component-analyses">Principal Component Analyses</h2>
-<p>Principal component analysis (PCA) is a translation of the original data into new coordinate spaces. This has absolutely nothing to do with the relationship among the data themselves but is more of a way to create new coordinates for each data point under the following criteria:<br>
-1. The number of axes in the translated data is the same as the number of axes in the original data. 2. Axes are chosen by taking all the data and finding transects through it that account for the broadest variation in the data. 3. Each axis is defined as a linear combination of the original axes. 3. Subsequent axes <em>must be</em> orthogonal to all previous ones (e.g., at 90<span class="math inline">\(\deg\)</span> angles). 4. The amount of the total variation in the system can be partitioned by these new axes and they are ordered from those that explain the most variation to those that explain the least.</p>
-<p>An example of this rotation is given below.</p>
-<div class="quarto-figure quarto-figure-center">
-<figure class="figure">
-<p><img src="media/pca_rotation.jpg" class="img-fluid figure-img"></p>
-<figcaption>A rotation of 2-dimensional data from the original coordinate space (represented by the x- and y-axes) onto synthetic principal component (the red axes). The rotation itself maximizes the distributional width of the data (depicted as density plots in grey for the original axes and red for the rotated axes).</figcaption>
-</figure>
-</div>
-<p>To conduct this rotation on our data, we use the function <code>prcomp()</code>. It does the rotation and returns an analysis object that has all the information we need in it.</p>
-<div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>pc.fit <span class="ot">&lt;-</span> <span class="fu">prcomp</span>(beers[,<span class="dv">3</span><span class="sc">:</span><span class="dv">7</span>])</span>
-<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="fu">names</span>( pc.fit)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<div class="cell-output cell-output-stdout">
-<pre><code>[1] "sdev"     "rotation" "center"   "scale"    "x"       </code></pre>
-</div>
-</div>
-<p>If we look at the raw analysis output, we see a summary of the amount of data explained by each of the axes as well as the loadings (e.g., the linear combinations of the original data that translate the old coordinates into the new ones).</p>
-<div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>pc.fit</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<div class="cell-output cell-output-stdout">
-<pre><code>Standard deviations (1, .., p=5):
-[1] 17.407474934  8.593744939  1.537237291  0.004779020  0.001954314
-
-Rotation (n x k) = (5 x 5):
-             PC1           PC2          PC3           PC4           PC5
-ABV 0.0500642463  0.0005333582 -0.998701196 -8.619900e-03 -3.860675e-03
-IBU 0.9773017876  0.2060831568  0.049101404  9.539617e-06  2.089354e-05
-SRM 0.2058507906 -0.9785343146  0.009797993 -1.998978e-04  8.053623e-05
-OG  0.0004724918 -0.0001184112 -0.009304602  8.330098e-01  5.531798e-01
-FG  0.0001261491 -0.0001705335 -0.001548091  5.531911e-01 -8.330529e-01</code></pre>
-</div>
-</div>
-<p>We can plot these and by default it shows the variation explained by each axis.</p>
-<div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>( pc.fit )</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<div class="cell-output-display">
-<div>
-<figure class="figure">
-<p><img src="narrative_files/figure-html/unnamed-chunk-6-1.png" class="img-fluid figure-img" width="672"></p>
-</figure>
-</div>
-</div>
-</div>
-<p>This rotation seems to be able to produce axes that account for a lot of the underlying variation. Here is a synopsis:</p>
-<div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="fu">format</span>( pc.fit<span class="sc">$</span>sdev <span class="sc">/</span> <span class="fu">sum</span>( pc.fit<span class="sc">$</span>sdev ), <span class="at">digits=</span><span class="dv">3</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<div class="cell-output cell-output-stdout">
-<pre><code>[1] "6.32e-01" "3.12e-01" "5.58e-02" "1.73e-04" "7.09e-05"</code></pre>
-</div>
-</div>
-<p>So, the first axis describes 63% of the variation and the second describes 31%, etc.</p>
-<p>We can plot the original data points, projected into this new coordinate space.</p>
-<div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="fu">data.frame</span>( <span class="fu">predict</span>( pc.fit )) <span class="sc">|&gt;</span></span>
-<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>( <span class="at">Yeast =</span> beers<span class="sc">$</span>Yeast, </span>
-<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>          <span class="at">Style =</span> beers<span class="sc">$</span>Styles ) <span class="ot">-&gt;</span> predicted</span>
-<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a><span class="fu">ggplot</span>( predicted ) <span class="sc">+</span> </span>
-<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_point</span>( <span class="fu">aes</span>(PC1, PC2, <span class="at">color=</span>Yeast), <span class="at">size=</span><span class="dv">4</span> )</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<div class="cell-output-display">
-<div>
-<figure class="figure">
-<p><img src="narrative_files/figure-html/unnamed-chunk-8-1.png" class="img-fluid figure-img" width="672"></p>
+<p><img src="narrative_files/figure-html/unnamed-chunk-4-1.png" class="img-fluid figure-img" width="672"></p>
 </figure>
 </div>
 </div>
 </div>
 </section>
-<section id="non-metric-multidimensional-scaling-nmds" class="level2 theory application">
-<h2 class="theory application anchored" data-anchor-id="non-metric-multidimensional-scaling-nmds">Non-metric Multidimensional Scaling (NMDS)</h2>
-<p>Nonmetric Multidimensional Scaling (NMDS) is a robust, iterative ordination technique used in community ecology and multivariate statistics to visualize dissimilarities among samples in a reduced-dimensional space. Unlike metric approaches such as Principal Components Analysis (PCA), which assume linear relationships and preserve Euclidean distances, NMDS is <strong>non-parametric</strong> and relies on the rank order of distances. This makes it particularly effective for ecological datasets characterized by non-normal distributions, high numbers of zeros, and non-linear species responses. The goal of NMDS is to collapse information from multiple variables—often species abundances—into a two- or three-dimensional map where the distance between points reflects their biotic or abiotic similarity as closely as possible.</p>
-<p>The configuration is achieved by minimizing a “stress” value, a goodness-of-fit metric that represents the mismatch between the ranks of the distances in the original high-dimensional space and the ranks in the final ordination. Because NMDS is not an eigenvalue-based method, the axes are arbitrary and do not explain a specific percentage of variance; instead, the entire configuration is rotated to maximize the variance explained by the first axis for interpretability. Successful NMDS requires careful selection of an appropriate distance measure (such as Bray-Curtis) and multiple restarts from different random configurations to avoid being trapped in local stress minima.</p>
-<p>Here is an example using the beer styles dataset.</p>
-<div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>( vegan )</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<div class="cell-output cell-output-stderr">
-<pre><code>Loading required package: permute</code></pre>
+<section id="sec-pca" class="level2 theory">
+<h2 class="theory anchored" data-anchor-id="sec-pca">Principal Component Analysis</h2>
+<p>Principal component analysis (PCA) translates the original data into a new coordinate space. It does not change the relationships among the observations; it only describes each observation with a new set of coordinates, chosen under the following criteria:</p>
+<ol type="1">
+<li>The number of axes in the translated data is the same as the number of axes in the original data.</li>
+<li>Each new axis is a linear combination of the original axes.</li>
+<li>The first axis is the transect through the data that accounts for the broadest variation among the observations.</li>
+<li>Each subsequent axis <em>must be</em> orthogonal to all of the previous ones (at 90° to them), and accounts for as much of the remaining variation as possible.</li>
+<li>The total variation in the data is partitioned among the new axes, which are ordered from the one that explains the most variation to the one that explains the least.</li>
+</ol>
+<p>An example of this rotation is given below.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="media/pca_rotation.jpg" class="img-fluid figure-img" alt="Two-dimensional scatter of points with the original x and y axes, a pair of rotated red axes aligned with the long and short directions of the point cloud, and density curves along each axis."></p>
+<figcaption>A rotation of 2-dimensional data from the original coordinate space (represented by the x- and y-axes) onto synthetic principal components (the red axes). The rotation itself maximizes the distributional width of the data (depicted as density plots in grey for the original axes and red for the rotated axes).</figcaption>
+</figure>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb18"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>beers <span class="sc">|&gt;</span></span>
-<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>( <span class="sc">-</span>Styles, <span class="sc">-</span>Yeast ) <span class="sc">|&gt;</span></span>
-<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">metaMDS</span>( <span class="at">trace =</span> <span class="cn">FALSE</span> ) <span class="sc">|&gt;</span></span>
-<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ordiplot</span>( )</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Where do the new axes come from? For data with <span class="math inline">\(K\)</span> columns, the variance of each column and the covariance between every pair of columns can be collected into a <span class="math inline">\(K \times K\)</span> covariance matrix, <span class="math inline">\(S\)</span>. That matrix can be factored (an <em>eigen decomposition</em>) into <span class="math inline">\(K\)</span> additive pieces,</p>
+<p><span class="math display">\[
+S = \sum_{i=1}^K \lambda_i \ell_i \ell_i^\prime
+\]</span></p>
+<p>where each <span class="math inline">\(\ell_i\)</span> is a vector of <span class="math inline">\(K\)</span> values, the <strong>loadings</strong> of axis <span class="math inline">\(i\)</span>, and each <span class="math inline">\(\lambda_i\)</span> is a single number, its <strong>eigenvalue</strong>. The loadings are the weights in the linear combination that defines a new axis: an observation’s score on axis <span class="math inline">\(i\)</span> is the sum of its original values, each multiplied by that variable’s loading. The eigenvalue is the variance of the observations along that axis, so the proportion of the total variation explained by axis <span class="math inline">\(i\)</span> is <span class="math inline">\(\lambda_i / \sum \lambda\)</span>.</p>
+<p>Two consequences matter when you use PCA:</p>
+<ul>
+<li><strong>Interpreting an axis means reading its loadings.</strong> A variable with a large loading (positive or negative) contributes a lot to that axis, and one with a loading near zero contributes little. Variables whose loadings share a sign rise and fall together along the axis.</li>
+<li><strong>Units matter.</strong> Because the rotation chases variance, a variable measured on a large numerical scale will dominate the first axis simply because its numbers are big. When the variables are measured in different units, we first <em>standardize</em> each one (subtract its mean and divide by its standard deviation) so that every variable has a variance of 1. This is the same as doing the eigen decomposition on the correlation matrix rather than the covariance matrix.</li>
+</ul>
+</section>
+<section id="sec-pca-r" class="level2 application">
+<h2 class="application anchored" data-anchor-id="sec-pca-r">Principal Component Analysis in R</h2>
+<p>The function <code>prcomp()</code> performs the rotation and returns an analysis object holding everything we need. First, here it is on the raw beer data.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>pc.raw <span class="ot">&lt;-</span> <span class="fu">prcomp</span>( beers[ , <span class="dv">3</span><span class="sc">:</span><span class="dv">7</span> ] )</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>( pc.raw )</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Importance of components:
+                          PC1    PC2     PC3      PC4      PC5
+Standard deviation     17.407 8.5937 1.53724 0.004779 0.001954
+Proportion of Variance  0.799 0.1947 0.00623 0.000000 0.000000
+Cumulative Proportion   0.799 0.9938 1.00000 1.000000 1.000000</code></pre>
+</div>
+</div>
+<p>The first axis appears to explain 79.9% of the variation, which looks impressive until you look at its loadings, stored in the <code>rotation</code> element of the analysis object.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>pc.raw<span class="sc">$</span>rotation[ , <span class="dv">1</span> ]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>         ABV          IBU          SRM           OG           FG 
+0.0500642463 0.9773017876 0.2058507906 0.0004724918 0.0001261491 </code></pre>
+</div>
+</div>
+<p>That axis is almost entirely bitterness. <code>IBU</code> values run into the tens, while gravities differ in the third decimal place, so <code>IBU</code> has by far the largest variance and the rotation follows it. The fix is to standardize the variables with <code>scale. = TRUE</code>.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>pc.fit <span class="ot">&lt;-</span> <span class="fu">prcomp</span>( beers[ , <span class="dv">3</span><span class="sc">:</span><span class="dv">7</span> ], <span class="at">scale. =</span> <span class="cn">TRUE</span> )</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="fu">names</span>( pc.fit )</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] "sdev"     "rotation" "center"   "scale"    "x"       </code></pre>
+</div>
+</div>
+<p>The <code>sdev</code> element holds the standard deviation along each new axis (the square roots of the eigenvalues), <code>rotation</code> holds the loadings, and <code>x</code> holds each observation’s coordinates on the new axes. Plotting the object shows the variance on each axis.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>( pc.fit )</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output-display">
 <div>
 <figure class="figure">
@@ -312,6 +294,243 @@ FG  0.0001261491 -0.0001705335 -0.001548091  5.531911e-01 -8.330529e-01</code></
 </div>
 </div>
 </div>
+<p>The <code>summary()</code> of the fit gives the standard deviation, proportion of the variance, and cumulative proportion of the variance for each axis.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>( pc.fit )</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Importance of components:
+                          PC1    PC2    PC3     PC4     PC5
+Standard deviation     1.7627 0.9725 0.8100 0.52293 0.13329
+Proportion of Variance 0.6214 0.1892 0.1312 0.05469 0.00355
+Cumulative Proportion  0.6214 0.8105 0.9418 0.99645 1.00000</code></pre>
+</div>
+</div>
+<p>The same proportions can be computed directly from the eigenvalues, which are the squared standard deviations.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>var_explained <span class="ot">&lt;-</span> pc.fit<span class="sc">$</span>sdev<span class="sc">^</span><span class="dv">2</span> <span class="sc">/</span> <span class="fu">sum</span>( pc.fit<span class="sc">$</span>sdev<span class="sc">^</span><span class="dv">2</span> )</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>var_explained</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 0.621394917 0.189155893 0.131204462 0.054691636 0.003553092</code></pre>
+</div>
+</div>
+<p>So the first axis describes 62.1% of the variation and the second describes 18.9%. To see what each axis <em>means</em>, we look at the loadings.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb17"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>pc.fit<span class="sc">$</span>rotation</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>          PC1        PC2         PC3        PC4         PC5
+ABV 0.5113425  0.3571709 -0.08521088  0.4486751  0.63434025
+IBU 0.3748130 -0.1284762  0.91116681 -0.1089134 -0.03036515
+SRM 0.2690858 -0.8689744 -0.18955547  0.3692448 -0.01426019
+OG  0.5312355  0.2953109 -0.17959144  0.1866584 -0.75065693
+FG  0.4933819 -0.1166097 -0.30713155 -0.7846308  0.18166239</code></pre>
+</div>
+</div>
+<p>All five variables load in the same direction on the first axis, so PC1 is a general “bigness” axis: styles high on PC1 are strong, heavy, bitter, and dark all at once. The second axis is dominated by <code>SRM</code> (color), with its sign opposite that of alcohol and original gravity, so it separates dark styles from light styles of similar strength. (The sign of a principal component is arbitrary; another program could return the same axis with every loading’s sign flipped. Only the relative signs within an axis carry meaning.)</p>
+<p>To plot the observations in the new coordinate space, we take the scores from <code>x</code> (or, equivalently, from <code>predict()</code>) and add back the labels.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb19"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="fu">data.frame</span>( pc.fit<span class="sc">$</span>x ) <span class="sc">|&gt;</span></span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>( <span class="at">Yeast =</span> beers<span class="sc">$</span>Yeast,</span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>          <span class="at">Style =</span> beers<span class="sc">$</span>Styles ) <span class="ot">-&gt;</span> predicted</span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a><span class="fu">ggplot</span>( predicted ) <span class="sc">+</span></span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_point</span>( <span class="fu">aes</span>( PC1, PC2, <span class="at">color =</span> Yeast ), <span class="at">size =</span> <span class="dv">4</span> )</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="narrative_files/figure-html/unnamed-chunk-14-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+</div>
+<p>Ales and lagers overlap broadly, so the yeast type is not what drives the main differences among beer styles in these five characteristics.</p>
+</section>
+<section id="sec-pcoa" class="level2 theory">
+<h2 class="theory anchored" data-anchor-id="sec-pcoa">Principal Coordinate Analysis</h2>
+<p>PCA starts from the measurements themselves. Often, though, what we have (or what makes the most sense) is a measure of how <em>different</em> each pair of observations is: a genetic distance between individuals, a dissimilarity in species composition between sites, or a travel distance between locations. Principal coordinate analysis (PCoA, also called classical or metric multidimensional scaling) performs an eigen decomposition on a matrix of distances instead of a covariance matrix. It finds the set of coordinates whose Euclidean distances reproduce the input distances as closely as possible, with the axes again ordered from the one that captures the most of the variation to the one that captures the least.</p>
+<p>If the input is the ordinary Euclidean distance between observations, PCoA gives exactly the same configuration as PCA. Its advantage is that it works with <em>any</em> distance measure, so we can choose the measure that fits the data and the question. With non-Euclidean distances, some of the eigenvalues can come out negative; those axes cannot be drawn and are ignored when computing the proportion of variation explained.</p>
+</section>
+<section id="sec-pcoa-r" class="level2 application">
+<h2 class="application anchored" data-anchor-id="sec-pcoa-r">Principal Coordinate Analysis in R</h2>
+<p>The <code>dist()</code> function computes the distances among the rows of a data frame (Euclidean by default) and returns them as a <code>dist</code> object, and <code>cmdscale()</code> performs the PCoA. Asking for <code>eig = TRUE</code> returns the eigenvalues along with the coordinates.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb20"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>beers <span class="sc">|&gt;</span></span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>( ABV, IBU, SRM, OG, FG ) <span class="sc">|&gt;</span></span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale</span>() <span class="sc">|&gt;</span></span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">dist</span>() <span class="ot">-&gt;</span> beer_dist</span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>pcoa.fit <span class="ot">&lt;-</span> <span class="fu">cmdscale</span>( beer_dist, <span class="at">k =</span> <span class="dv">2</span>, <span class="at">eig =</span> <span class="cn">TRUE</span> )</span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a><span class="fu">names</span>( pcoa.fit )</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] "points" "eig"    "x"      "ac"     "GOF"   </code></pre>
+</div>
+</div>
+<p>The coordinates are in <code>points</code>, one row per observation and one column per axis. Because these are Euclidean distances on the standardized data, the eigenvalues give the same proportions of variation as the PCA above.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb22"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="fu">head</span>( pcoa.fit<span class="sc">$</span>eig <span class="sc">/</span> <span class="fu">sum</span>( pcoa.fit<span class="sc">$</span>eig ) )</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 6.213949e-01 1.891559e-01 1.312045e-01 5.469164e-02 3.553092e-03
+[6] 1.430220e-16</code></pre>
+</div>
+</div>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb24"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="fu">data.frame</span>( <span class="at">Axis1 =</span> pcoa.fit<span class="sc">$</span>points[ , <span class="dv">1</span> ],</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>            <span class="at">Axis2 =</span> pcoa.fit<span class="sc">$</span>points[ , <span class="dv">2</span> ],</span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>            <span class="at">Yeast =</span> beers<span class="sc">$</span>Yeast ) <span class="sc">|&gt;</span></span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ggplot</span>( <span class="fu">aes</span>( Axis1, Axis2, <span class="at">color =</span> Yeast ) ) <span class="sc">+</span></span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_point</span>( <span class="at">size =</span> <span class="dv">4</span> )</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="narrative_files/figure-html/unnamed-chunk-17-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+</div>
+<p>Up to the arbitrary signs of the axes, this is the same picture as the PCA.</p>
+</section>
+<section id="sec-nmds" class="level2 theory">
+<h2 class="theory anchored" data-anchor-id="sec-nmds">Non-metric Multidimensional Scaling (NMDS)</h2>
+<p>Non-metric multidimensional scaling (NMDS) is a robust, iterative ordination technique used in community ecology and multivariate statistics to visualize dissimilarities among samples in a reduced-dimensional space. Unlike metric approaches such as PCA and PCoA, which preserve the distances themselves, NMDS is <strong>non-parametric</strong> and relies only on the rank order of the distances. This makes it particularly effective for ecological data sets characterized by non-normal distributions, many zeros, and non-linear species responses. The goal of NMDS is to collapse the information in many variables (often species abundances) into a two- or three-dimensional map in which the distance between points reflects their similarity as closely as possible.</p>
+<p>The configuration is found by minimizing <strong>stress</strong>, a goodness-of-fit measure of the mismatch between the ranks of the distances in the original high-dimensional space and the ranks in the final ordination. As a rough guide, stress below 0.05 is an excellent representation, below 0.1 is good, below 0.2 is usable but worth interpreting with care, and above 0.3 means the points are close to arbitrarily placed. Because NMDS is not an eigenvalue-based method, its axes do not explain a specific percentage of the variance. The number of axes is chosen in advance (usually two), and the finished configuration is rotated so that the first axis carries the most variation among the points. NMDS requires choosing a suitable dissimilarity measure, such as Bray-Curtis for species abundances, and it must be started from many random configurations so that it does not get stuck in a configuration that is only locally the best.</p>
+</section>
+<section id="sec-nmds-r" class="level2 application">
+<h2 class="application anchored" data-anchor-id="sec-nmds-r">Non-metric Multidimensional Scaling in R</h2>
+<p>The <code>metaMDS()</code> function in the <code>vegan</code> library does all of this, including the repeated random starts. By default it uses Bray-Curtis dissimilarities, and for abundance-like data it may first apply a square-root transformation, reporting what it did. Setting <code>trace = FALSE</code> hides the progress messages from each random start. Because those starts are random, two runs can land on slightly different configurations, so set the random number seed with <code>set.seed()</code> first (as in the permutation tests of the <a href="https://dyerlabteaching.github.io/Correlation/narrative.html">Correlation</a> module) to make the result reproducible.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb25"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>( vegan )</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Warning: package 'vegan' was built under R version 4.6.1</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb27"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>( <span class="dv">1234</span> )</span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>beers <span class="sc">|&gt;</span></span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>( ABV, IBU, SRM, OG, FG ) <span class="sc">|&gt;</span></span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">metaMDS</span>( <span class="at">trace =</span> <span class="cn">FALSE</span> ) <span class="ot">-&gt;</span> nmds.fit</span>
+<span id="cb27-5"><a href="#cb27-5" aria-hidden="true" tabindex="-1"></a>nmds.fit</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>
+Call:
+metaMDS(comm = select(beers, ABV, IBU, SRM, OG, FG), trace = FALSE) 
+
+global Multidimensional Scaling using monoMDS
+
+Data:     wisconsin(sqrt(select(beers, ABV, IBU, SRM, OG, FG))) 
+Distance: bray 
+
+Dimensions: 2 
+Stress:     0.1041881 
+Stress type 1, weak ties
+Best solution was repeated 2 times in 20 tries
+The best solution was from try 19 (random start)
+Scaling: centring, PC rotation, halfchange scaling 
+Species: expanded scores based on 'wisconsin(sqrt(select(beers, ABV, IBU, SRM, OG, FG)))' </code></pre>
+</div>
+</div>
+<p>The stress of this configuration is 0.1, which is a reasonable two-dimensional representation of the beer styles. The <code>scores()</code> function extracts the coordinates of each observation (<code>display = "sites"</code>, a name inherited from community ecology) so we can plot them with <code>ggplot()</code>.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb29"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="fu">scores</span>( nmds.fit, <span class="at">display =</span> <span class="st">"sites"</span> ) <span class="sc">|&gt;</span></span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">data.frame</span>() <span class="sc">|&gt;</span></span>
+<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>( <span class="at">Yeast =</span> beers<span class="sc">$</span>Yeast ) <span class="sc">|&gt;</span></span>
+<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ggplot</span>( <span class="fu">aes</span>( NMDS1, NMDS2, <span class="at">color =</span> Yeast ) ) <span class="sc">+</span></span>
+<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_point</span>( <span class="at">size =</span> <span class="dv">4</span> )</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="narrative_files/figure-html/unnamed-chunk-20-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+</div>
+<p><code>ordiplot()</code> draws a quick base-graphics version of the same thing, with the variables plotted as red crosses at the weighted average of the observations’ positions.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb30"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a><span class="fu">ordiplot</span>( nmds.fit )</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="narrative_files/figure-html/unnamed-chunk-21-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+</div>
+<p>To compute a Bray-Curtis (or other ecological) dissimilarity matrix yourself, for example to use in a clustering, use <code>vegdist()</code>. It works like <code>dist()</code> and returns a <code>dist</code> object.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb31"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a>beers <span class="sc">|&gt;</span></span>
+<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>( ABV, IBU, SRM, OG, FG ) <span class="sc">|&gt;</span></span>
+<span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">vegdist</span>( <span class="at">method =</span> <span class="st">"bray"</span> ) <span class="ot">-&gt;</span> beer_bray</span>
+<span id="cb31-4"><a href="#cb31-4" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>( beer_bray )</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>   Min. 1st Qu.  Median    Mean 3rd Qu.    Max. 
+ 0.0000  0.1738  0.2679  0.2871  0.3863  0.7956 </code></pre>
+</div>
+</div>
+</section>
+<section id="sec-clustering" class="level2 theory">
+<h2 class="theory anchored" data-anchor-id="sec-clustering">Hierarchical Clustering</h2>
+<p>Ordination places observations in a continuous space; clustering instead puts them into groups. Hierarchical clustering builds those groups from the bottom up. Starting from a matrix of distances among <span class="math inline">\(N\)</span> observations, the common <em>agglomerative</em> algorithm is:</p>
+<ol type="1">
+<li>Find the two closest of the <span class="math inline">\(N\)</span> objects.</li>
+<li>Merge them into a single new node.</li>
+<li>Recompute the distance from the new node to every remaining object, leaving <span class="math inline">\(N-1\)</span> objects.</li>
+<li>Repeat until everything has been merged into one group.</li>
+</ol>
+<p>The result is a <strong>dendrogram</strong>, a tree in which each merge is drawn at the height (distance) at which it happened. Observations joined near the tips were very similar; groups joined near the root were very different.</p>
+<p>How step 3 measures the distance from a new node to everything else is the <strong>linkage</strong> method, and it shapes the tree. <em>Complete</em> linkage uses the distance to the farthest member of the node and tends to make compact, similar-sized groups. <em>Average</em> linkage (UPGMA) uses the mean distance to all members and is common with ecological dissimilarities. <em>Single</em> linkage uses the nearest member and tends to chain observations together one at a time.</p>
+<p>A dendrogram becomes a set of groups when we cut it, either at a chosen height or into a chosen number of groups. The algorithm will always produce groups, whether or not the data have any real structure, and different distance measures or linkage methods can produce different trees. So the clusters are best treated as <em>hypotheses</em> about structure in the data, to be checked against what we know about the observations and against an ordination of the same data, rather than taken at face value.</p>
+</section>
+<section id="sec-clustering-r" class="level2 application">
+<h2 class="application anchored" data-anchor-id="sec-clustering-r">Hierarchical Clustering in R</h2>
+<p>The <code>hclust()</code> function takes a <code>dist</code> object and builds the tree, using complete linkage by default. Here we cluster the beer styles on the standardized Euclidean distances computed for the PCoA.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb33"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a>beer_tree <span class="ot">&lt;-</span> <span class="fu">hclust</span>( beer_dist )</span>
+<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a>beer_tree</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>
+Call:
+hclust(d = beer_dist)
+
+Cluster method   : complete 
+Distance         : euclidean 
+Number of objects: 100 </code></pre>
+</div>
+</div>
+<p>Plotting the object draws the dendrogram, and the <code>labels</code> argument puts the style names at the tips.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb35"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>( beer_tree, <span class="at">labels =</span> beers<span class="sc">$</span>Styles, <span class="at">cex =</span> <span class="fl">0.5</span> )</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="narrative_files/figure-html/unnamed-chunk-24-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+</div>
+<p>A different linkage is chosen with the <code>method</code> argument, for example <code>hclust( beer_dist, method = "average" )</code>. To cut the tree into groups, <code>cutree()</code> takes either the number of groups (<code>k</code>) or a height (<code>h</code>) and returns the group to which each observation belongs, in the same order as the original data.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb36"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb36-1"><a href="#cb36-1" aria-hidden="true" tabindex="-1"></a>groups <span class="ot">&lt;-</span> <span class="fu">cutree</span>( beer_tree, <span class="at">k =</span> <span class="dv">4</span> )</span>
+<span id="cb36-2"><a href="#cb36-2" aria-hidden="true" tabindex="-1"></a><span class="fu">table</span>( groups, beers<span class="sc">$</span>Yeast )</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>      
+groups Ale Either Lager
+     1  37      4    22
+     2  22      0     3
+     3   3      0     2
+     4   7      0     0</code></pre>
+</div>
+</div>
+<p>The four groups do not line up with yeast type. Plotting the clusters on the PCA shows where they come from.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb38"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb38-1"><a href="#cb38-1" aria-hidden="true" tabindex="-1"></a>predicted <span class="sc">|&gt;</span></span>
+<span id="cb38-2"><a href="#cb38-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>( <span class="at">Cluster =</span> <span class="fu">factor</span>( groups ) ) <span class="sc">|&gt;</span></span>
+<span id="cb38-3"><a href="#cb38-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ggplot</span>( <span class="fu">aes</span>( PC1, PC2, <span class="at">color =</span> Cluster ) ) <span class="sc">+</span></span>
+<span id="cb38-4"><a href="#cb38-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_point</span>( <span class="at">size =</span> <span class="dv">4</span> )</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="narrative_files/figure-html/unnamed-chunk-26-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+</div>
+<p>The groups fall mostly along PC1. The largest group holds the lighter, milder styles, the next the mid-strength ones, and the two small groups split the strongest styles into very bitter ones and maltier, less bitter ones. Comparing a clustering with an ordination of the same data like this is a good habit: when the clusters form separate clouds in the ordination, the grouping is well supported; when they simply slice up a continuous cloud, the tree is imposing groups on what is really a gradient.</p>
 </section>
 
 

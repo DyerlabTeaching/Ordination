@@ -1,26 +1,178 @@
 ---
-title: "Ordination Homework"
+title: "Ordination Techniques Homework"
+subtitle: "Ordination and clustering of sites from their soils and their plants"
 author: "YOUR NAME HERE"
 format: dyerlab-html
 ---
 
-## Homework
+## The Idea
 
-Quarto enables you to weave together content and executable code into a finished document. To learn more about Quarto see <https://quarto.org>.
+An ordination plot is easy to make and easy to over-read. A reproducible ordination says, alongside the plot, how good a summary it is and what its axes mean, and it reports every one of those things from values in memory:[^ref-ord]
 
-## Running Code
+1. **Say how much the picture captures.** For a PCA that is the proportion of the variation on each axis you plot; for an NMDS it is the stress of the configuration.
+2. **Say what the axes mean.** For a PCA, read the loadings and name the variables that drive each axis. An axis you cannot describe in words is not yet a result.
+3. **Treat clusters as hypotheses.** A clustering always returns groups. Report how they were made (distance and linkage), how big they are, and whether they form separate clouds in the ordination or just slice a continuous one.
 
-When you click the **Render** button a document will be generated that includes both content and the output of embedded code. You can embed code like this:
+The write-up then reports each step, with every number read from a variable in memory using an inline `` `r ` `` expression, never typed by hand.
+
+[^ref-ord]: PCA, its loadings, and the variance on each axis are covered in the narrative section [Principal Component Analysis in R](https://dyerlabteaching.github.io/Ordination/narrative.html#sec-pca-r), NMDS and `vegdist()` in [Non-metric Multidimensional Scaling in R](https://dyerlabteaching.github.io/Ordination/narrative.html#sec-nmds-r), and `hclust()` and `cutree()` in [Hierarchical Clustering in R](https://dyerlabteaching.github.io/Ordination/narrative.html#sec-clustering-r).
+
+The data come from a study of lichen pastures grazed by reindeer in northern Finland and Norway (Väre et al. 1995). At each of 24 sites the researchers measured the chemistry and structure of the soil and the percent cover of every lichen, moss, and vascular plant. Both tables come with the `vegan` library. The worked example below ordinates and clusters the sites by their **soils**; your assignment does the same for the sites by their **plants**, and then asks whether the two pictures agree.
+
+## A Worked Example
+
+### Methods
+
+> **Data.** We used the soil measurements for 24 lichen pasture sites (Väre et al. 1995), available as `varechem` in the `vegan` library. Each site has 14 variables: the concentrations of 11 elements (mg/kg), the percent of bare soil, the depth of the humus layer (cm), and pH.
+
+You can use this chunk exactly as it is in your own document.
 
 ```{r}
-1 + 1
+#| message: false
+library( tidyverse )
+library( vegan )
+data( varechem )
+data( varespec )
+summary( varechem )
 ```
 
-You can add options to executable code like this
+> **Ordination.** Because the variables are measured in different units, we standardized each one to a mean of zero and a variance of one and performed a principal component analysis of the standardized data with `prcomp()`. We interpreted each axis from its loadings.
 
 ```{r}
-#| echo: false
-2 * 2
+soil_pca <- prcomp( varechem, scale. = TRUE )
+summary( soil_pca )
 ```
 
-The `echo: false` option disables the printing of code (only output is displayed).
+```{r}
+soil_pca$rotation[ , 1:2 ]
+```
+
+> **Clustering.** We clustered the sites by the Euclidean distances among their standardized soil measurements, using complete linkage with `hclust()`, and cut the tree into three groups.
+
+```{r}
+varechem |>
+  scale() |>
+  dist() |>
+  hclust() -> soil_tree
+
+plot( soil_tree, xlab = "Site" )
+
+soil_groups <- cutree( soil_tree, k = 3 )
+table( soil_groups )
+```
+
+The sites are plotted on the first two principal components, colored by cluster, in the chunk below the sentence that introduces the figure, which is given a label and caption so the Results can cite it as @fig-soil.
+
+```{r}
+#| label: fig-soil
+#| fig-cap: "Twenty-four lichen pasture sites on the first two principal components of 14 standardized soil variables, colored by their complete-linkage soil cluster."
+data.frame( soil_pca$x ) |>
+  mutate( Cluster = factor( soil_groups ) ) |>
+  ggplot( aes( PC1, PC2, color = Cluster ) ) +
+  geom_point( size = 4 )
+```
+
+### Preparing the reporting values
+
+Before writing the Results, pull the numbers you will quote into one chunk, `format()` them, and give each a short name. The Results paragraph then carries a short word like `pc1` instead of a calculation wedged into the middle of a sentence, and when the data change you edit only this chunk, never the prose.
+
+```{r}
+N <- nrow( varechem )
+K <- ncol( varechem )
+soil_var <- soil_pca$sdev^2 / sum( soil_pca$sdev^2 )
+pc1 <- format( 100 * soil_var[1], digits = 3 )
+pc2 <- format( 100 * soil_var[2], digits = 3 )
+pc12 <- format( 100 * ( soil_var[1] + soil_var[2] ), digits = 3 )
+
+load1 <- soil_pca$rotation[ , 1 ]
+top1 <- names( sort( abs( load1 ), decreasing = TRUE ) )[ 1:5 ]
+top1_text <- paste( top1, collapse = ", " )
+load2 <- soil_pca$rotation[ , 2 ]
+top2 <- names( sort( abs( load2 ), decreasing = TRUE ) )[ 1:3 ]
+top2_text <- paste( top2, collapse = ", " )
+
+sizes <- table( soil_groups )
+size_text <- paste( sizes, collapse = ", " )
+```
+
+### Results
+
+The first two principal components of the `r K` soil variables explained `r pc1`% and `r pc2`% of the variation among the `r N` sites, `r pc12`% together (@fig-soil). The first axis was a fertility gradient: the variables with the largest loadings on it were `r top1_text`, all of which load in the same direction, so sites at one end of PC1 have nutrient-rich soils and sites at the other end have poor ones. The second axis was driven mostly by `r top2_text`, contrasting sites with mineral soils rich in aluminum and iron against sites with a deep humus layer. Cutting the soil clustering into three groups gave clusters of `r size_text` sites. The two large clusters separate mostly along PC1, but they meet in the middle of the plot rather than forming separate clouds, so the soils of these pastures are better described as a gradient of fertility than as distinct types.
+
+Here is the raw text that produced it:
+
+```{verbatim}
+The first two principal components of the `r K` soil variables explained `r pc1`% and `r pc2`% of the variation among the `r N` sites, `r pc12`% together (@fig-soil). The first axis was a fertility gradient: the variables with the largest loadings on it were `r top1_text`, all of which load in the same direction, so sites at one end of PC1 have nutrient-rich soils and sites at the other end have poor ones. The second axis was driven mostly by `r top2_text`, contrasting sites with mineral soils rich in aluminum and iron against sites with a deep humus layer. Cutting the soil clustering into three groups gave clusters of `r size_text` sites. The two large clusters separate mostly along PC1, but they meet in the middle of the plot rather than forming separate clouds, so the soils of these pastures are better described as a gradient of fertility than as distinct types.
+```
+
+## Your Assignment
+
+The soils of these pastures vary along a fertility gradient. Do their plant communities follow it? The `varespec` table holds the percent cover of 44 species (lichens, mosses, and vascular plants) at the same 24 sites, in the same order as `varechem`. Species cover data are full of zeros and far from normal, so this is a job for NMDS rather than PCA.[^ref-nmds]
+
+[^ref-nmds]: Why NMDS suits species data, Bray-Curtis dissimilarity, and stress are covered in the narrative section [Non-metric Multidimensional Scaling (NMDS)](https://dyerlabteaching.github.io/Ordination/narrative.html#sec-nmds). Linkage methods are in [Hierarchical Clustering](https://dyerlabteaching.github.io/Ordination/narrative.html#sec-clustering).
+
+Produce a standalone **Methods** and **Results** write-up asking **whether the plant communities of these sites are organized along the same gradient as their soils**.
+
+Your document should have:
+
+1. **Methods**, each step a short paragraph followed by its chunk:
+   - *Data*: load `varechem` and `varespec`, and repeat the soil PCA from the worked example (you may copy those chunks);
+   - *Ordination*: set the random seed, then run a two-dimensional NMDS of `varespec` with Bray-Curtis dissimilarity using `metaMDS()`;
+   - *Clustering*: compute the Bray-Curtis dissimilarities among sites with `vegdist()`, cluster them with average linkage (`hclust( ..., method = "average" )`), plot the dendrogram, and cut it into three groups;
+   - *Figure*: plot the sites on the two NMDS axes, colored by your community cluster, with a label and caption so you can cite it with `@fig-`;
+   - *Comparing communities to soils*: test whether the sites' scores on the first NMDS axis are correlated with their scores on the first soil principal component, using `cor.test()`.[^ref-cor]
+2. **A reporting-values chunk**: `format()` the numbers your Results report and give each a short name.
+3. **Results**: one paragraph reporting the stress of the NMDS and what it says about the quality of the map, the sizes of the three community clusters and whether they form separate clouds on the NMDS, and the correlation between NMDS1 and soil PC1 (*r*, *P*) with what it means for the question. Write each number as a bare inline value (`` `r knitr::inline_expr("stress")` ``) with no `format()` in the prose.
+
+[^ref-cor]: `cor.test()` is covered in the Correlation narrative section [Parametric Test: Pearson Product Moment Correlations](https://dyerlabteaching.github.io/Correlation/narrative.html#parametric-test-pearson-product-moment-correlations).
+
+Then answer briefly, a sentence or two each:
+
+- A PCA reports the percent of variation explained by each axis, but your NMDS reports a single stress value instead. Why can't NMDS tell you how much variation its first axis explains?
+- Compare your community clusters with the soil clusters from the worked example (a `table()` of the two sets of groups is a quick way to do it). Do the same sites group together? What does your answer say about how much weight to put on either set of clusters?
+
+## What You Turn In
+
+**One file: the rendered, self-contained `.html`.** Not the `.qmd`, and not a copy of this page. Make a *new* Quarto document that contains only your own work: your Methods and Results sections with their chunks, the reporting-values chunk, and your brief answers to the two questions.
+
+The worked example above is a model to imitate, not text to paste into your document.
+
+### Making the document
+
+1. In RStudio: **File ▸ New File ▸ Quarto Document…**
+2. In the dialog, enter a title and your name, leave the engine set to **Knitr**, and click **Create**.
+3. Delete everything RStudio puts below the header (the "Quarto" boilerplate and its example chunk).
+4. Replace the header it generated with the one below.
+5. Save the file into your course project folder as `Ordination-Homework.qmd`.
+6. Write your content, then click **Render** to produce the `.html`. That HTML file is what you submit.
+
+### The full YAML header
+
+```yaml
+---
+title: "Ordination Techniques Homework"
+author: "Your Name"
+date: today
+abstract: |
+  A sentence or two saying what the document does: the data, the question, and what you found.
+format:
+  html:
+    self-contained: true
+    code-tools: true
+---
+```
+
+- **`title` / `author` / `date` / `abstract`**: complete front matter, including a short summary where a scientific paper would put its abstract. `date: today` fills itself in at render time.
+- **`format: html`**: render to a single web page I can open in any browser.
+- **`self-contained: true`**: bundle every image, style, and script *into* that one `.html` file. Without it the file depends on a sibling `*_files/` folder that never makes it into the upload, and your figures and formatting arrive broken.
+- **`code-tools: true`**: adds the "</> Code" button in the top-right that lets a reader view the full source. **This is not optional.** If I cannot see the code behind a wrong answer, I cannot tell whether you were one typo away or lost the plot entirely. That means I cannot give partial credit, point out where it went sideways, or help you fix it. A rendered page with no visible code is graded only on what rendered.
+
+Use this same header layout for every document you turn in this course.
+
+## How This Is Graded
+
+This assignment is scored with the **Online Homework Rubric** on the Canvas site, the same rubric used for every online homework in this course. It covers online access to the published document, front matter, formatting, and whether the document stands on its own; the remaining points come from the assignment-specific work above.
+
+## Reference
+
+Väre H, Ohtonen R, Oksanen J. (1995) Effects of reindeer grazing on understorey vegetation in dry *Pinus sylvestris* forests. *Journal of Vegetation Science* 6: 523–530.
